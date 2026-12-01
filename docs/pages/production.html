@@ -282,14 +282,21 @@
   }
 
   // ---------- ช่วงเวลา ----------
+  /** ช่วงชั่วโมงที่ยังไม่ถึงเวลา — คำนวณในหน้านี้เอง (ไม่พึ่ง ui.js ที่ browser อาจ cache ตัวเก่าไว้) */
+  function isFuturePeriod(workDate, p) {
+    const today = UI.getToday();
+    if (workDate !== today) return workDate > today;
+    const order = UI.getTimePeriods();
+    return order.indexOf(p) > order.indexOf(UI.currentPeriod());
+  }
   function renderPeriods() {
     const wd = $('workDate').value || UI.getToday();
     // ช่วงที่เลือกไว้กลายเป็นอนาคต (เช่น เปลี่ยนวันที่) → กลับไปช่วงปัจจุบัน
-    if (UI.isFuturePeriod(wd, selPeriod)) { selPeriod = UI.currentPeriod(); periodPicked = false; }
+    if (isFuturePeriod(wd, selPeriod)) { selPeriod = UI.currentPeriod(); periodPicked = false; }
     $('periodGrid').innerHTML = UI.getTimePeriods().map((p) => {
       const h = Number(p.slice(0, 2));
       const icon = UI.isDayHour(h) ? (h >= 11 && h < 16 ? 'bi-sun-fill' : 'bi-sun') : 'bi-moon';
-      const future = UI.isFuturePeriod(wd, p);
+      const future = isFuturePeriod(wd, p);
       return `<button class="period-btn ${p === selPeriod ? 'active' : ''}" data-p="${p}"${future ? ' disabled title="ยังไม่ถึงเวลา"' : ''}><i class="bi ${icon}"></i> ${p}</button>`;
     }).join('');
   }
