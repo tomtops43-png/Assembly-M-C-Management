@@ -164,6 +164,7 @@
     $('workDate').value = saved && saved.setOn === today ? saved.value : defaultWorkDate();
   }
   $('workDate').addEventListener('change', () => {
+    renderPeriods();
     try { localStorage.setItem(WD_KEY, JSON.stringify({ value: $('workDate').value, setOn: UI.getToday() })); } catch (e) {}
   });
   let lastToday = UI.getToday();
@@ -173,7 +174,8 @@
     const s = UI.getShiftInfo();
     $('shiftBadge').textContent = `${UI.shiftLabel(s.shiftDN)} · ${s.timePeriod}`;
     // ช่วงเวลาเลื่อนตามชั่วโมงปัจจุบัน (เปิดหน้าค้างไว้ข้ามชั่วโมง) — ยกเว้นผู้ใช้เลือกช่วงเองแล้ว
-    if (!periodPicked && selPeriod !== UI.currentPeriod()) { selPeriod = UI.currentPeriod(); renderPeriods(); }
+    if (!periodPicked && selPeriod !== UI.currentPeriod()) selPeriod = UI.currentPeriod();
+    renderPeriods(); // ชั่วโมงใหม่มาถึง → ปลดล็อกปุ่มช่วงนั้น
   }
   setInterval(rollover, 60000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { rollover(); checkVersion(); } });
@@ -281,15 +283,19 @@
 
   // ---------- ช่วงเวลา ----------
   function renderPeriods() {
+    const wd = $('workDate').value || UI.getToday();
+    // ช่วงที่เลือกไว้กลายเป็นอนาคต (เช่น เปลี่ยนวันที่) → กลับไปช่วงปัจจุบัน
+    if (UI.isFuturePeriod(wd, selPeriod)) { selPeriod = UI.currentPeriod(); periodPicked = false; }
     $('periodGrid').innerHTML = UI.getTimePeriods().map((p) => {
       const h = Number(p.slice(0, 2));
       const icon = UI.isDayHour(h) ? (h >= 11 && h < 16 ? 'bi-sun-fill' : 'bi-sun') : 'bi-moon';
-      return `<button class="period-btn ${p === selPeriod ? 'active' : ''}" data-p="${p}"><i class="bi ${icon}"></i> ${p}</button>`;
+      const future = UI.isFuturePeriod(wd, p);
+      return `<button class="period-btn ${p === selPeriod ? 'active' : ''}" data-p="${p}"${future ? ' disabled title="ยังไม่ถึงเวลา"' : ''}><i class="bi ${icon}"></i> ${p}</button>`;
     }).join('');
   }
   $('periodGrid').addEventListener('click', (e) => {
     const b = e.target.closest('[data-p]');
-    if (b) { selPeriod = b.dataset.p; periodPicked = selPeriod !== UI.currentPeriod(); renderPeriods(); }
+    if (b && !b.disabled) { selPeriod = b.dataset.p; periodPicked = selPeriod !== UI.currentPeriod(); renderPeriods(); }
   });
 
   // ---------- NG ราย component ----------

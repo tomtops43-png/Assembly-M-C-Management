@@ -409,6 +409,13 @@ const UI = (() => {
   function getTimePeriods() { const out = []; for (let i = 0; i < 24; i++) out.push(hourToPeriod((8 + i) % 24)); return out; }
   function currentPeriod() { return hourToPeriod(getBkkHour()); }
   function isDayHour(h) { return h >= 8 && h < 20; }
+  /** ช่วงชั่วโมงที่ยังไม่ถึงเวลา (ของวันทำงานนั้น) — ห้ามลงยอดล่วงหน้า */
+  function isFuturePeriod(workDate, p) {
+    const today = getToday();
+    if (workDate !== today) return workDate > today;
+    const order = getTimePeriods();
+    return order.indexOf(p) > order.indexOf(currentPeriod());
+  }
 
   /** ไลน์นี้มีแค่กะเช้า (Day) / กะดึก (Night) — ค่าเก่า A/B แสดงตามเดิม */
   function shiftLabel(v) {
@@ -647,7 +654,7 @@ const UI = (() => {
 
   return {
     isDesktop, applyDeviceClass, esc, showToast, showLoading, hideLoading, renderTopNav, renderNav, initPage,
-    openModal, closeModal, confirm: confirmDialog, prompt: promptDialog, getBkkHour, getToday, addDays, nowLocalInput, hourToPeriod, getTimePeriods, currentPeriod,
+    openModal, closeModal, confirm: confirmDialog, prompt: promptDialog, getBkkHour, getToday, addDays, nowLocalInput, hourToPeriod, getTimePeriods, currentPeriod, isFuturePeriod,
     isDayHour, getShiftInfo, shiftLabel, formatNumber, formatDate, timeAgo, getLineConfig, groupMachines, machineGridHtml, machineOptions, emptyState, loadingBlock, statusLabel, downloadText, withButton,
     requestIdKeeper, applyNumericKeyboards, BRAND_SVG, FORECAST_HORIZON, holtForecast, workdayElapsed,
     NG_OTHER, loadNgReasons, ngReasonList, fillNgSelect, addNgReasonPrompt, deleteNgReasonByName, bindNgControls

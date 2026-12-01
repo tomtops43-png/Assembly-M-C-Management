@@ -46,6 +46,15 @@ function formatDate(d) { return Utilities.formatDate(d || new Date(), TZ, 'yyyy-
 function formatDateOnly(d) { return Utilities.formatDate(d || new Date(), TZ, 'yyyy-MM-dd'); }
 
 /** วันทำงาน: ก่อน 08:00 = วันก่อนหน้า */
+/** ช่วงชั่วโมงที่ยังไม่ถึงเวลา (ของวันทำงานนั้น) — ห้ามลงยอดล่วงหน้า */
+function isFuturePeriod(workDate, p) {
+  if (isShiftPeriod(p)) return false;
+  var today = getWorkDate();
+  if (workDate !== today) return workDate > today;
+  var order = getTimePeriods();
+  return order.indexOf(p) > order.indexOf(detectTimePeriod());
+}
+
 function getWorkDate(d) {
   d = d || new Date();
   if (bkkHour(d) < LINE_CONFIG.WORKDAY_START_HOUR) d = new Date(d.getTime() - 86400000);
