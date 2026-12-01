@@ -173,6 +173,7 @@ function submitProduction(token, data) {
   if (!isValidDateStr(workDate) || workDate > getWorkDate()) throw new Error('วันที่งานไม่ถูกต้อง');
   var timePeriod = data.timePeriod || detectTimePeriod();
   if (getTimePeriods().indexOf(timePeriod) < 0) throw new Error('ช่วงเวลาไม่ถูกต้อง');
+  if (isFuturePeriod(workDate, timePeriod)) throw new Error('ยังไม่ถึงช่วงเวลา ' + timePeriod + ' — ลงยอดล่วงหน้าไม่ได้');
   var shiftDN = shiftFromPeriod(timePeriod);
   var hasShiftEntry = readProductionRange(workDate, workDate).some(function (r) {
     return r.machineId === m.machineId && r.timePeriod === shiftDN && r.status !== 'cancelled';
@@ -366,6 +367,7 @@ function updateProductionEntry(token, logId, updates) {
   if (updates.plannedQty !== undefined) upd.PlannedQty = toNumber(updates.plannedQty);
   if (updates.timePeriod) {
     if (getTimePeriods().indexOf(updates.timePeriod) < 0) throw new Error('ช่วงเวลาไม่ถูกต้อง');
+    if (isFuturePeriod(row.date, updates.timePeriod)) throw new Error('ยังไม่ถึงช่วงเวลา ' + updates.timePeriod);
     upd.TimePeriod = updates.timePeriod;
   }
   if (updates.jobOrderId !== undefined) upd.JobOrderID = updates.jobOrderId;
