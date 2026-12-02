@@ -258,6 +258,7 @@ const UI = (() => {
       </div>`;
     const main = document.querySelector('.main') || document.body;
     main.prepend(header);
+    if (window.I18N) header.querySelector('.top-nav-user').prepend(I18N.selector('lang-select'));
     const b = header.querySelector('#topLogout');
     if (b) b.onclick = confirmLogout;
     const tick = () => {
@@ -441,7 +442,7 @@ const UI = (() => {
     if (isNaN(d)) return str;
     const opt = { timeZone: 'Asia/Bangkok', day: 'numeric', month: 'short', year: '2-digit' };
     if (withTime) { opt.hour = '2-digit'; opt.minute = '2-digit'; }
-    return d.toLocaleString('th-TH', opt);
+    return d.toLocaleString(window.I18N ? I18N.locale : 'th-TH', opt);
   }
 
   function timeAgo(ts) {

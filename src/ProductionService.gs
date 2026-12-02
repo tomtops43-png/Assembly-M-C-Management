@@ -42,6 +42,42 @@ function deleteNgReason(token, reasonId) {
   return { success: true };
 }
 
+// ---------- คำแปลอาการ NG (ชีต NgReasonI18n) — ใช้เมื่อเลือกภาษา EN / 中文 ในหน้าเว็บ ----------
+// แยกจาก NgReasons เพื่อให้แปลได้ทั้งอาการตั้งต้นใน config และอาการเก่าที่ยังอยู่ในข้อมูลย้อนหลัง
+function getNgTranslations(token) {
+  requireLogin(token);
+  var list = getAllRows('NgReasonI18n').filter(function (r) { return String(r.ReasonName || '').trim(); })
+    .map(function (r) { return { reasonName: String(r.ReasonName).trim(), nameEn: String(r.NameEN || '').trim(), nameZh: String(r.NameZH || '').trim() }; });
+  return { success: true, data: list };
+}
+
+/** items: [{ reasonName, nameEn, nameZh }] — ว่างทั้งสองช่อง = ลบคำแปล */
+function saveNgTranslations(token, items) {
+  var u = requireRole(token, 'supervisor');
+  items = (typeof items === 'string' ? safeJson(items, []) : items) || [];
+  if (!Array.isArray(items) || !items.length) throw new Error('ไม่มีรายการ');
+  if (items.length > 500) throw new Error('รายการต่อครั้ง ไม่เกิน 500');
+  ensureSheetExists('NgReasonI18n');
+  var existing = {};
+  getAllRows('NgReasonI18n').forEach(function (r) { existing[String(r.ReasonName).trim()] = r; });
+  var saved = 0;
+  items.forEach(function (it) {
+    var name = String(it.reasonName || '').trim();
+    if (!name || name.length > 200) return;
+    var en = String(it.nameEn || '').trim().substring(0, 200), zh = String(it.nameZh || '').trim().substring(0, 200);
+    var cur = existing[name];
+    if (cur) {
+      if (String(cur.NameEN || '') === en && String(cur.NameZH || '') === zh) return;
+      updateRow('NgReasonI18n', 'ReasonName', name, { NameEN: en, NameZH: zh, UpdatedAt: formatDate(), UpdatedBy: u.name });
+    } else {
+      if (!en && !zh) return;
+      appendRow('NgReasonI18n', { ReasonName: name, NameEN: en, NameZH: zh, UpdatedAt: formatDate(), UpdatedBy: u.name });
+    }
+    saved++;
+  });
+  return { success: true, saved: saved };
+}
+
 /**
  * {code:{componentName, qty}} → {details, defectQty}
  * qty ราย component = จำนวน MAT ; NG รวม = จำนวนตัว (FG) → แปลง MAT เป็นตัวด้วย BOM (ceil(qty / จำนวนต่อ FG))

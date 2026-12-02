@@ -115,6 +115,14 @@
   </div>
 </div></main>
 
+<div class="modal-overlay" id="ngI18nModal"><div class="modal-content wide">
+  <button class="modal-close" data-close-modal>&times;</button>
+  <h3 class="modal-title"><i class="bi bi-translate"></i> แปลอาการ NG</h3>
+  <div class="small text-gray">ชื่ออาการภาษาไทยคือค่าที่บันทึกจริง — คำแปลใช้แสดงผลเมื่อเลือกภาษา English / 中文 (กราฟ ตาราง และไฟล์ PPT / Excel / PDF) · ช่องว่าง = แสดงภาษาไทยเดิม</div>
+  <div class="table-wrap" style="max-height:56vh;margin-top:10px"><table class="data-table" id="niTable"></table></div>
+  <div class="d-flex gap-2 mt-2" style="justify-content:flex-end"><button class="btn btn-outline" type="button" data-close-modal>ยกเลิก</button><button class="btn btn-primary" type="button" id="niSave"><i class="bi bi-check-lg"></i> บันทึก</button></div>
+</div></div>
+
 <div class="modal-overlay" id="ngTraceModal"><div class="modal-content wide">
   <button class="modal-close" data-close-modal>&times;</button>
   <h3 class="modal-title" id="ntTitle">รายการ NG</h3>
@@ -131,6 +139,8 @@
 </div></div>
 
 <script src="../js/config.js"></script>
+<script src="../js/i18n-dict.js"></script>
+<script src="../js/i18n.js"></script>
 <script src="../js/api.js"></script>
 <script src="../js/auth.js"></script>
 <script src="../js/ui.js"></script>
@@ -282,6 +292,46 @@
   reasonSel.className = 'ct-select'; reasonSel.title = 'รุ่น';
   reasonSel.onchange = () => { reasonProduct = reasonSel.value; renderReasonChart(); };
   $('reasonCtl').prepend(reasonSel);
+  // ปุ่มแปลอาการ NG (หัวหน้าขึ้นไป) — คำแปลใช้ตอนเลือกภาษา EN / 中文
+  if (Auth.hasRole('supervisor')) {
+    const tb = document.createElement('button');
+    tb.className = 'btn btn-outline btn-sm'; tb.type = 'button'; tb.title = 'แปลอาการ NG';
+    tb.innerHTML = '<i class="bi bi-translate"></i> แปลอาการ';
+    tb.onclick = () => UI.withButton(tb, openNgI18n);
+    $('reasonCtl').appendChild(tb);
+  }
+  let niNames = [];
+  async function openNgI18n() {
+    const [list, cfg, tr] = await Promise.all([UI.loadNgReasons(true).catch(() => []), UI.getLineConfig().catch(() => null), window.I18N ? I18N.loadNgTerms(true) : Promise.resolve([])]);
+    if (tr === null) return UI.showToast('โหลดคำแปลไม่สำเร็จ ลองใหม่อีกครั้ง', 'error');
+    const cur = {};
+    (tr || []).forEach((x) => { cur[x.reasonName] = x; });
+    const names = [];
+    const add = (x) => { x = String(x || '').trim(); if (x && !names.includes(x)) names.push(x); };
+    ((cfg && cfg.ngReasons) || []).forEach(add);
+    (list || []).forEach((r) => add(r.reasonName));
+    Object.keys((data && data.ngByReason) || {}).sort((a, b) => data.ngByReason[b] - data.ngByReason[a]).forEach(add);
+    (tr || []).forEach((x) => add(x.reasonName));
+    niNames = names;
+    $('niTable').innerHTML = '<thead><tr><th>อาการ (ไทย)</th><th>English</th><th>中文</th></tr></thead><tbody>' +
+      (names.map((nm, i) => `<tr><td data-no-i18n>${UI.esc(nm)}</td>
+        <td><input class="form-input" data-i="${i}" data-l="en" maxlength="200" value="${UI.esc((cur[nm] || {}).nameEn || '')}"></td>
+        <td><input class="form-input" data-i="${i}" data-l="zh" maxlength="200" value="${UI.esc((cur[nm] || {}).nameZh || '')}"></td></tr>`).join('') ||
+        '<tr><td colspan="3" class="text-gray">ยังไม่มีอาการ NG</td></tr>') + '</tbody>';
+    UI.openModal('ngI18nModal');
+  }
+  $('niSave').onclick = () => UI.withButton($('niSave'), async () => {
+    const items = niNames.map((nm, i) => ({ reasonName: nm,
+      nameEn: $('niTable').querySelector(`input[data-i="${i}"][data-l="en"]`).value.trim(),
+      nameZh: $('niTable').querySelector(`input[data-i="${i}"][data-l="zh"]`).value.trim() }));
+    if (!items.length) return UI.closeModal('ngI18nModal');
+    const r = await API.postLarge('saveNgTranslations', { items });
+    if (!r || !r.success) return UI.showToast((r && r.message) || 'ไม่สำเร็จ', 'error');
+    if (window.I18N) await I18N.loadNgTerms(true);
+    UI.showToast('บันทึกแล้ว', 'success');
+    UI.closeModal('ngI18nModal');
+    if (data) renderReasonChart();
+  });
   const REASON_TOP_PRODUCTS = 7; // รุ่นที่แสดงแยกสี — ที่เหลือรวมเป็น "รุ่นอื่น"
 
   function fillReasonProducts() {
@@ -345,7 +395,7 @@
     if (els.length) {
       idx = els[0].index;
       const ds = ch.data.datasets[els[0].datasetIndex];
-      if (stacked && ds.label !== 'รุ่นอื่น') pc = ds.label;
+      if (stacked && (ds._thLabel || ds.label) !== 'รุ่นอื่น') pc = ds._thLabel || ds.label;
     } else {
       // คลิกที่ชื่ออาการบนแกน Y
       const y = ch.scales.y;
@@ -490,7 +540,7 @@
 
   // ---------- Auto Generated Report (ข้อความ + PDF) ----------
   let reportMode = 'auto', reportAt = null;
-  const fmtStamp = (d) => d.toLocaleString('th-TH', { timeZone: 'Asia/Bangkok', day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  const fmtStamp = (d) => d.toLocaleString(window.I18N ? I18N.locale : 'th-TH', { timeZone: 'Asia/Bangkok', day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' });
   const pctTxt = (v) => (v === null || v === undefined ? '-' : v + '%');
   const shiftTxt = () => `กะ: ${$('fShiftDN').value ? UI.shiftLabel($('fShiftDN').value) : 'เช้า + ดึก'}`;
   const rangeTxt = () => data.range.from ? (data.range.from === data.range.to ? data.range.from : data.range.from + ' ถึง ' + data.range.to) : 'ทั้งหมด';
@@ -798,6 +848,8 @@
     holder.style.cssText = 'position:absolute;left:0;top:0;width:794px;z-index:-1;pointer-events:none';
     const [logo, mp] = await Promise.all([logoPng(), mpCache && mpCache.key === mpKey() ? mpCache.mp : loadManpower()]);
     holder.innerHTML = reportHtml(logo, mp);
+    holder.setAttribute('data-no-i18n', ''); // แปลครั้งเดียวตรงนี้ (ก่อนแยกตัวอักษร) — ไม่ให้ตัวแปลอัตโนมัติแตะต่อ
+    if (window.I18N && I18N.lang !== 'th') { holder.removeAttribute('data-no-i18n'); I18N.translateDom(holder); holder.setAttribute('data-no-i18n', ''); }
     // หัวข้อ + ตารางของหัวข้อนั้นอยู่หน้าเดียวกัน (ไม่ให้หัวตารางค้างท้ายหน้า)
     holder.querySelectorAll('.rp > h2').forEach((h) => {
       const next = h.nextElementSibling, w = document.createElement('div');
@@ -940,12 +992,28 @@
     return wb;
   }
 
+  /** แปลชื่อชีต + ข้อความทุกช่องตามภาษาที่เลือก (ตัวเลข/วันที่ไม่เปลี่ยน) */
+  function translateWorkbook(wb) {
+    if (!window.I18N || I18N.lang === 'th') return;
+    const used = new Set();
+    wb.worksheets.forEach((ws) => {
+      const base = (I18N.tr(ws.name).replace(/[\\/?*[\]:]/g, ' ').replace(/\s+/g, ' ').trim() || ws.name).slice(0, 31);
+      let name = base, i = 2;
+      while (used.has(name.toLowerCase())) name = base.slice(0, 27) + ' (' + (i++) + ')';
+      used.add(name.toLowerCase());
+      ws.name = name;
+      ws.eachRow({ includeEmpty: false }, (row) => row.eachCell({ includeEmpty: false }, (c) => { if (typeof c.value === 'string') c.value = I18N.tr(c.value); }));
+    });
+  }
+
   $('repXlsx').onclick = () => UI.withButton($('repXlsx'), async () => {
     if (!data) return UI.showToast('ยังไม่มีข้อมูล — กดค้นหาก่อน', 'warning');
     if (!reportAt) generateReport('auto');
     try {
       await loadExcelJs();
-      const buf = await buildWorkbook().xlsx.writeBuffer();
+      const wb = buildWorkbook();
+      translateWorkbook(wb);
+      const buf = await wb.xlsx.writeBuffer();
       const name = `${APP_CONFIG.LINE_NAME.replace(/[^A-Za-z0-9]+/g, '')}_report_${data.range.from || 'all'}${data.range.to && data.range.to !== data.range.from ? '_' + data.range.to : ''}_${($('fShiftDN').value || 'all').toLowerCase()}.xlsx`;
       const url = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
       const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
@@ -964,11 +1032,12 @@
       const sj = await API.get('getSortingJobs', { filters: f }, { long: true }).catch(() => null);
       const tc = charts.cTrend;
       const groups = (data.defectPartGroups || []).reduce((o, g) => { o[g.code] = g.label; return o; }, { OTHER: PART_OTHER });
-      const filt = [$('fShiftDN').value ? 'Shift: ' + ($('fShiftDN').value === 'Night' ? 'Night' : 'Day') : '', $('fProduct').value ? 'Product: ' + $('fProduct').value : '',
+      const T = (x) => (window.I18N ? I18N.tr(x) : x);
+      const filt = [$('fShiftDN').value ? T(UI.shiftLabel($('fShiftDN').value)) : '', $('fProduct').value ? T('รุ่น') + ': ' + $('fProduct').value : '',
         $('fJo').value ? 'JO: ' + $('fJo').selectedOptions[0].text : ''].filter(Boolean).join(' · ');
       const name = `${APP_CONFIG.LINE_NAME.replace(/[^A-Za-z0-9]+/g, '')}_summary_${data.range.from || 'all'}${data.range.to && data.range.to !== data.range.from ? '_' + data.range.to : ''}_${($('fShiftDN').value || 'all').toLowerCase()}.pptx`;
       await PptExport.download({
-        data, lineName: APP_CONFIG.LINE_NAME, filterText: filt, generatedAt: reportAt || new Date(), fileName: name,
+        data, lineName: APP_CONFIG.LINE_NAME, filterText: filt, lang: window.I18N ? I18N.lang : 'en', tr: T, generatedAt: reportAt || new Date(), fileName: name,
         trendImage: tc ? { data: tc.toBase64Image('image/png', 1), w: tc.width, h: tc.height } : null,
         sortingJobs: sj && sj.success ? sj.data : null,
         machineName: mNameOf, issueLabel: issueLbl, partLabel: (g) => groups[g] || g
