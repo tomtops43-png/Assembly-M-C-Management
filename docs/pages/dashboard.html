@@ -71,7 +71,8 @@
     <div class="card-title"><i class="bi bi-file-earmark-text"></i> Auto Generated Report <span class="spacer"></span>
       <button class="btn btn-outline btn-sm" id="repGen"><i class="bi bi-arrow-repeat"></i> Generate now</button>
       <button class="btn btn-outline btn-sm" id="repPdf"><i class="bi bi-download"></i> Download PDF</button>
-      <button class="btn btn-outline btn-sm" id="repXlsx"><i class="bi bi-file-earmark-excel"></i> Download Excel</button></div>
+      <button class="btn btn-outline btn-sm" id="repXlsx"><i class="bi bi-file-earmark-excel"></i> Download Excel</button>
+      <button class="btn btn-outline btn-sm" id="repPpt"><i class="bi bi-file-earmark-slides"></i> Download PPT</button></div>
     <div class="small text-gray mb-2" id="repStamp"></div>
     <pre class="auto-report" id="autoReport"></pre>
   </div>
@@ -134,6 +135,7 @@
 <script src="../js/auth.js"></script>
 <script src="../js/ui.js"></script>
 <script src="../js/chart-tools.js"></script>
+<script src="../js/ppt-export.js"></script>
 <script>
 (async function () {
   if (!UI.initPage('dashboard', 'Dashboard', 'bi-graph-up')) return;
@@ -949,6 +951,29 @@
       const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 2000);
       UI.showToast('ดาวน์โหลด Excel แล้ว', 'success');
+    } catch (e) { UI.showToast(e.message, 'error'); }
+  });
+
+  // ---------- PowerPoint (.pptx — สไลด์สรุปการผลิต อิงรูปแบบ Production Summary) ----------
+  $('repPpt').onclick = () => UI.withButton($('repPpt'), async () => {
+    if (!data) return UI.showToast('ยังไม่มีข้อมูล — กดค้นหาก่อน', 'warning');
+    if (!reportAt) generateReport('auto');
+    try {
+      const f = data.range.from ? { dateFrom: data.range.from, dateTo: data.range.to || data.range.from } : {};
+      if ($('fJo').value && $('fJo').value !== '__unassigned__') f.jobOrderId = $('fJo').value;
+      const sj = await API.get('getSortingJobs', { filters: f }, { long: true }).catch(() => null);
+      const tc = charts.cTrend;
+      const groups = (data.defectPartGroups || []).reduce((o, g) => { o[g.code] = g.label; return o; }, { OTHER: PART_OTHER });
+      const filt = [$('fShiftDN').value ? 'Shift: ' + ($('fShiftDN').value === 'Night' ? 'Night' : 'Day') : '', $('fProduct').value ? 'Product: ' + $('fProduct').value : '',
+        $('fJo').value ? 'JO: ' + $('fJo').selectedOptions[0].text : ''].filter(Boolean).join(' · ');
+      const name = `${APP_CONFIG.LINE_NAME.replace(/[^A-Za-z0-9]+/g, '')}_summary_${data.range.from || 'all'}${data.range.to && data.range.to !== data.range.from ? '_' + data.range.to : ''}_${($('fShiftDN').value || 'all').toLowerCase()}.pptx`;
+      await PptExport.download({
+        data, lineName: APP_CONFIG.LINE_NAME, filterText: filt, generatedAt: reportAt || new Date(), fileName: name,
+        trendImage: tc ? { data: tc.toBase64Image('image/png', 1), w: tc.width, h: tc.height } : null,
+        sortingJobs: sj && sj.success ? sj.data : null,
+        machineName: mNameOf, issueLabel: issueLbl, partLabel: (g) => groups[g] || g
+      });
+      UI.showToast('ดาวน์โหลด PowerPoint แล้ว', 'success');
     } catch (e) { UI.showToast(e.message, 'error'); }
   });
 
