@@ -549,3 +549,9 @@ body.ct-full-open { overflow: hidden; }
 .lang-select { height: 32px; padding: 0 8px; border: 1px solid var(--gray-light); border-radius: 8px; background: var(--white); color: inherit; font: inherit; font-size: 13px; cursor: pointer; max-width: 120px; }
 .top-nav-user .lang-select { margin-right: 6px; }
 .login-lang { display: flex; justify-content: flex-end; margin-bottom: 8px; }
+
+/* ---- กราฟ Dashboard: 1 กราฟต่อแถว (เต็มความกว้าง) ---- */
+.grid-charts { display: grid; grid-template-columns: 1fr; gap: 16px; }
+.grid-charts .chart-container { height: 420px; }
+body.is-mobile .grid-charts .chart-container { height: 320px; }
+body .grid-charts .card.ct-full .chart-container { height: calc(100vh - 170px); min-height: 280px; } /* ขยายเต็มจอยังใช้ความสูงเต็มจอ */
