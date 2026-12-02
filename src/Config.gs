@@ -324,6 +324,7 @@ var SHEET_SCHEMAS = {
   Machines: ['MachineID', 'MachineName', 'Line', 'Status', 'AssignedProducts', 'CurrentProduct', 'Capacity', 'CurrentJobOrder', 'Installed', 'MachineGroup'],
   JobOrders: ['JobOrderID', 'CreatedAt', 'CreatedBy', 'CreatedByName', 'WorkDate', 'DueDate', 'MachineID', 'ProductCode', 'Shift', 'PlannedQty', 'Priority', 'Status', 'Remark'],
   NgReasons: ['ReasonID', 'ReasonName', 'MachineGroup', 'Active', 'CreatedAt', 'CreatedBy'],
+  NgReasonI18n: ['ReasonName', 'NameEN', 'NameZH', 'UpdatedAt', 'UpdatedBy'],
   WasteTypes: ['TypeID', 'TypeName', 'Active', 'CreatedAt', 'CreatedBy', 'Category'],
   AlarmTypes: ['TypeID', 'TypeName', 'Active', 'CreatedAt', 'CreatedBy'],
   Positions: ['PositionID', 'PositionName', 'Category', 'Active', 'CreatedAt', 'CreatedBy'],

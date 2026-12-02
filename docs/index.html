@@ -34,6 +34,7 @@
   </section>
   <section class="login-side">
     <div class="login-card">
+      <div class="login-lang" id="loginLang"></div>
       <div class="login-logo" id="logo">
         <div class="brand-mark"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#fff"/><rect x="9" y="11" width="7" height="42" rx="2" fill="#C8102E"/><rect x="48" y="11" width="7" height="42" rx="2" fill="#C8102E"/><rect x="17.5" y="15" width="3.2" height="35" rx="1" fill="#7C818B"/><rect x="22" y="15" width="3.2" height="35" rx="1" fill="#7C818B"/><rect x="26.5" y="15" width="3.2" height="35" rx="1" fill="#7C818B"/><rect x="31" y="15" width="3.2" height="35" rx="1" fill="#7C818B"/><rect x="35.5" y="15" width="3.2" height="35" rx="1" fill="#7C818B"/><rect x="40" y="15" width="3.2" height="35" rx="1" fill="#7C818B"/><rect x="44.5" y="15" width="3.2" height="35" rx="1" fill="#7C818B"/><rect x="18.4" y="15" width="1" height="35" fill="#C9CDD4"/><rect x="22.9" y="15" width="1" height="35" fill="#C9CDD4"/><rect x="27.4" y="15" width="1" height="35" fill="#C9CDD4"/><rect x="31.9" y="15" width="1" height="35" fill="#C9CDD4"/><rect x="36.4" y="15" width="1" height="35" fill="#C9CDD4"/><rect x="40.9" y="15" width="1" height="35" fill="#C9CDD4"/><rect x="45.4" y="15" width="1" height="35" fill="#C9CDD4"/><rect x="15" y="21.5" width="34" height="4" rx="1" fill="#C8102E"/><circle cx="19.1" cy="23.5" r="1.1" fill="#7A0A1C"/><circle cx="23.6" cy="23.5" r="1.1" fill="#7A0A1C"/><circle cx="28.1" cy="23.5" r="1.1" fill="#7A0A1C"/><circle cx="32.6" cy="23.5" r="1.1" fill="#7A0A1C"/><circle cx="37.1" cy="23.5" r="1.1" fill="#7A0A1C"/><circle cx="41.6" cy="23.5" r="1.1" fill="#7A0A1C"/><circle cx="46.1" cy="23.5" r="1.1" fill="#7A0A1C"/><path d="M21 51 L32 31 L43 51 Z" fill="#fff"/></svg></div>
         <h2 id="logoTitle">Assembly M/C</h2>
@@ -62,12 +63,15 @@
 </div>
 
 <script src="js/config.js"></script>
+<script src="js/i18n-dict.js"></script>
+<script src="js/i18n.js"></script>
 <script src="js/api.js"></script>
 <script src="js/auth.js"></script>
 <script src="js/ui.js"></script>
 <script>
 (function () {
   UI.applyDeviceClass();
+  if (window.I18N) document.getElementById('loginLang').appendChild(I18N.selector('lang-select'));
   const C = window.APP_CONFIG;
   document.getElementById('heroTitle').textContent = C.LINE_NAME;
   document.getElementById('logoTitle').textContent = C.LINE_NAME;

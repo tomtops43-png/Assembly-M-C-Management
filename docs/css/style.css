@@ -15,7 +15,7 @@
   --bg: #F3F3F5; --white: #fff;
   --shadow: 0 1px 2px rgba(22,23,27,.06); --shadow-lg: 0 12px 32px rgba(22,23,27,.16);
   --radius: 10px; --radius-sm: 6px; --sidebar-width: 236px; --topbar-h: 64px;
-  --font: 'IBM Plex Sans Thai', 'Segoe UI', Tahoma, sans-serif;
+  --font: 'IBM Plex Sans Thai', 'Segoe UI', Tahoma, 'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', sans-serif;
   --mono: 'IBM Plex Mono', ui-monospace, Consolas, monospace;
 }
 * { box-sizing: border-box; }
@@ -544,3 +544,8 @@ body.is-mobile .top-nav { position: sticky; top: 0; z-index: 50; }
 .card.ct-full { position: fixed !important; inset: 12px; z-index: 1500; margin: 0 !important; overflow: auto; box-shadow: 0 12px 40px rgba(0,0,0,.3); }
 .card.ct-full .chart-container { height: calc(100vh - 170px); min-height: 280px; }
 body.ct-full-open { overflow: hidden; }
+
+/* ---- ตัวเลือกภาษา (i18n.js) ---- */
+.lang-select { height: 32px; padding: 0 8px; border: 1px solid var(--gray-light); border-radius: 8px; background: var(--white); color: inherit; font: inherit; font-size: 13px; cursor: pointer; max-width: 120px; }
+.top-nav-user .lang-select { margin-right: 6px; }
+.login-lang { display: flex; justify-content: flex-end; margin-bottom: 8px; }
