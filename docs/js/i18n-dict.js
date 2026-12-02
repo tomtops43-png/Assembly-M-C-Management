@@ -1338,3 +1338,88 @@ window.I18N_DICT += `
 แปลอาการ NG	Translate NG defects	翻译不良现象
 ไทย	Thai	泰文
 `;
+// ---- คำศัพท์อาการ NG (แปลอัตโนมัติ — ปุ่ม "แปลอาการ" บน Dashboard ใช้แทนที่ได้) ----
+window.I18N_DICT += `
+เสียรูปเข้าเครื่องไม่ได้	Deformed, cannot feed into machine	变形无法入机
+หลังประกอบย้ำไปแล้ว	Found after assembly/riveting	装配铆合后发现
+เสียรูป	Deformed	变形
+ไม่สมบูรณ์	Incomplete	不完整
+ขาเอียง	Tilted leg	脚歪
+ขยุ	Crumpled	皱折
+ทดสอบแรงดึง	Pull test	拉力测试
+ทดสอบแรงดึงไม่ผ่าน	Pull test failed	拉力测试不合格
+แรงดึงไม่ผ่าน	Pull force failed	拉力不合格
+รอยขีดข่วน	Scratch	划痕
+รอยขูด	Scrape mark	刮痕
+รอยบุบ	Dent	凹痕
+รอยกด	Press mark	压痕
+บุบ	Dented	凹陷
+บิ่น	Chipped	崩缺
+แตก	Cracked	破裂
+ร้าว	Crack	裂纹
+หัก	Broken	断裂
+งอ	Bent	弯曲
+บิด	Twisted	扭曲
+บิดเบี้ยว	Distorted	扭曲变形
+เบี้ยว	Misaligned	歪斜
+เอียง	Tilted	倾斜
+ขาหัก	Broken leg	脚断
+ขางอ	Bent leg	脚弯
+ขาสั้น	Short leg	脚短
+ขายาว	Long leg	脚长
+ขาด	Missing	缺失
+หลุด	Detached	脱落
+หลวม	Loose	松动
+คลอน	Wobbly	晃动
+สนิม	Rust	生锈
+คราบ	Stain	污渍
+สกปรก	Dirty	脏污
+ครีบ	Burr	毛刺
+เศษ	Debris	碎屑
+เศษติด	Debris attached	附着碎屑
+ย้ำไม่แน่น	Rivet not tight	铆合不紧
+ย้ำเบี้ยว	Rivet misaligned	铆合歪斜
+ย้ำไม่ติด	Rivet not set	铆合未到位
+ย้ำแตก	Rivet cracked	铆合破裂
+ย้ำซ้ำ	Double riveted	重复铆合
+ประกอบผิด	Wrong assembly	装配错误
+ประกอบไม่ครบ	Incomplete assembly	装配不完整
+ประกอบกลับด้าน	Assembled upside down	装反
+ชิ้นส่วนหาย	Missing part	零件缺失
+ขาดชิ้นส่วน	Missing part	缺少零件
+ชิ้นส่วนบิ่น	Chipped part	零件崩缺
+ชิ้นส่วนเสียรูป	Deformed part	零件变形
+ชิ้นงานเป็นรอย	Marked part	工件有痕迹
+เข้าเครื่องไม่ได้	Cannot feed into machine	无法入机
+ติดเครื่อง	Stuck in machine	卡机
+ตกในเครื่อง	Dropped in machine	掉入机器
+ตกพื้น	Dropped on floor	掉落地面
+เกลียวล้ม	Cross-threading	螺纹错扣
+เกลียวเสีย	Damaged thread	螺纹损坏
+ปั๊มไม่ขาด	Not fully punched	冲压未断
+ปั๊มไม่เต็ม	Incomplete stamping	冲压不完整
+ปั๊มเบี้ยว	Misaligned stamping	冲压歪斜
+ไฟเบอร์ไม่ติด	Fiber not attached	纤维未贴合
+ไฟเบอร์หลุด	Fiber detached	纤维脱落
+ไฟเบอร์แตก	Fiber cracked	纤维破裂
+ไฟเบอร์เสียรูป	Fiber deformed	纤维变形
+ฉนวนแตก	Insulation cracked	绝缘破裂
+ฉนวนหลุด	Insulation detached	绝缘脱落
+เหล็กเสียรูป	Steel deformed	钢件变形
+เพลทเสียรูป	Plate deformed	板变形
+เพลทไม่สมบูรณ์	Plate incomplete	板不完整
+ขนาดเกิน	Oversize	尺寸超大
+ขนาดเล็ก	Undersize	尺寸过小
+ยาวเกิน	Too long	过长
+สั้นเกิน	Too short	过短
+หนาเกิน	Too thick	过厚
+บางเกิน	Too thin	过薄
+สีไม่ได้	Color out of spec	颜色不合格
+ผิวไม่สวย	Poor surface finish	表面不良
+งานทดลอง	Trial parts	试产件
+ตั้งเครื่อง	Machine setup	设备调机
+ปรับเครื่อง	Machine adjustment	设备调整
+ทดลองเครื่อง	Machine trial	设备试机
+เปลี่ยนล็อต	Lot change	换批
+เครื่องขัดข้อง	Machine fault	设备故障
+`;
