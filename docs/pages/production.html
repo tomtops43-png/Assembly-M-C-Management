@@ -601,8 +601,9 @@
   });
 
   // ---------- รายการย้อนหลัง ----------
+  const CAN_EDIT_ALL = user.role === 'admin' || user.role === 'supervisor';
   async function loadEntries() {
-    const filters = user.role === 'admin' && $('fFrom').value ? { dateFrom: $('fFrom').value, dateTo: $('fTo').value || $('fFrom').value } : {};
+    const filters = CAN_EDIT_ALL && $('fFrom').value ? { dateFrom: $('fFrom').value, dateTo: $('fTo').value || $('fFrom').value } : {};
     const r = await API.get('getEditableProductionEntries', { filters });
     if (r.success) { entries = r.data; renderEntries(); }
   }
@@ -613,7 +614,7 @@
         <div class="entry-head"><span>${UI.esc(machineName(e.machineId))} ${e.shift ? '[' + UI.esc(e.shift) + ']' : ''}</span>
           <span><span class="text-success">${UI.formatNumber(e.actualQty)}</span> / ${UI.formatNumber(e.plannedQty)} ${e.defectQty ? `<span class="badge badge-down">NG ${e.defectQty}</span>` : ''}</span></div>
         <div class="entry-meta">${UI.formatDate(e.date)} (${e.timePeriod === 'Day' || e.timePeriod === 'Night' ? 'ทั้ง' + UI.shiftLabel(e.timePeriod) : UI.esc(e.timePeriod)}) · ${UI.esc(e.productCode)} ${e.jobOrderId ? '· JO ' + UI.esc(e.jobOrderId) : ''} ${e.remark ? '· ' + UI.esc(e.remark) : ''}
-          ${user.role === 'admin' ? '· ' + UI.esc(e.employeeName) : ''}</div>
+          ${CAN_EDIT_ALL ? '· ' + UI.esc(e.employeeName) : ''}</div>
         ${e.canEdit ? `<div class="entry-actions"><button class="btn btn-outline btn-sm" data-edit="${e.logId}"><i class="bi bi-pencil"></i> แก้ไข/ลบ</button></div>` : ''}
       </div>`).join('');
   }
@@ -663,7 +664,7 @@
 
   // ---------- start ----------
   initWorkDate(); rollover(); renderPeriods(); applyMode();
-  if (user.role === 'admin') $('adminFilter').classList.remove('hidden');
+  if (CAN_EDIT_ALL) $('adminFilter').classList.remove('hidden');
   UI.showLoading();
   try {
     cfg = await UI.getLineConfig();

@@ -141,9 +141,12 @@ function queryProduction(f) {
   return rows;
 }
 
+/** admin + หัวหน้า (supervisor) แก้ไข/ลบยอดผลิตของทุกคนได้ */
+function canEditAllProduction(u) { return roleLevel(u.role) >= roleLevel('supervisor'); }
+
 function canEditEntry(u, row) {
   if (row.status === 'cancelled' || row.status === 'sort-adjust') return false;
-  if (u.role === 'admin') return true;
+  if (canEditAllProduction(u)) return true;
   return row.employeeId === u.employeeId && row.date >= addDays(getWorkDate(), -1);
 }
 
@@ -169,7 +172,7 @@ function getRecentProductionByEmployee(token, days) {
 
 function getEditableProductionEntries(token, filters) {
   var u = requireLogin(token);
-  if (u.role !== 'admin') return getRecentProductionByEmployee(token, 2);
+  if (!canEditAllProduction(u)) return getRecentProductionByEmployee(token, 2);
   var f = filters || {};
   if (!f.dateFrom && !f.date) { f.dateFrom = addDays(getWorkDate(), -1); f.dateTo = getWorkDate(); }
   var rows = queryProduction(f);
