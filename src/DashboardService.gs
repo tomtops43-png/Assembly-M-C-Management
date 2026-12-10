@@ -465,79 +465,88 @@ function reassignNgReason(token, items, newReason) {
 }
 
 /**
- * จอ TV (dashboard.html?tv=1 → tv.html) — ยอดผลิตวันทำงานปัจจุบันแบบรายชั่วโมง แยกเครื่อง
- * KPI รวม (แผน/OEE/%NG) มาจาก getDashboardData('today') เพื่อให้ตรงกับหน้า Dashboard
- * แผนทั้งวัน = Σ capacity เครื่องที่ติดตั้ง × ชม.สุทธิ 2 กะ (เท่ากับเส้นแผนในกราฟแนวโน้ม)
+ * จอ TV (dashboard.html → tv.html) — ยอดผลิตวันทำงานปัจจุบัน แยก กะเช้า / กะดึก ต่อเครื่อง
+ * พนักงานลงยอดตอนเลิกกะทีเดียว → ไม่เทียบเป้ารายชั่วโมง ; แผน/OEE ต่อกะมาจาก getDashboardData(shiftDN)
+ * (แผน = capacity × ชม.ของกะที่มีการลงยอด — สูตรเดียวกับหน้า Dashboard)
  */
 function getTvDashboard(token) {
   requireLogin(token);
   touchSession(token); // จอ TV เปิดค้าง — ไม่ให้หลุด login ระหว่างวัน
-  var dash = getDashboardData(token, 'today').data;
-  var today = dash.range.from;
-  var periods = getTimePeriods();
-  var nowPeriod = detectTimePeriod();
-  var nowIdx = periods.indexOf(nowPeriod);
+  var all = getDashboardData(token, 'today').data;
+  var byShiftDash = { Day: getDashboardData(token, 'today', '', 'Day').data, Night: getDashboardData(token, 'today', '', 'Night').data };
+  var today = all.range.from;
   var machines = getMachines().filter(function (m) { return m.installed; });
   var productNames = {};
   getMasterData().products.forEach(function (p) { productNames[String(p.ProductCode)] = p.ProductName || String(p.ProductCode); });
-  var oeeBy = {};
-  dash.byMachine.forEach(function (b) { oeeBy[b.machineId] = b; });
+  var oeeAll = {};
+  all.byMachine.forEach(function (b) { oeeAll[b.machineId] = b; });
 
-  var hourly = periods.map(function (p) { return { period: p, actual: 0, defect: 0, byMachine: {} }; });
-  var shiftEntries = { actual: 0, defect: 0 }; // ลงยอดทั้งกะ (ไม่แยกชั่วโมง)
   var per = {};
-  machines.forEach(function (m) {
-    per[m.machineId] = { machineId: m.machineId, machineName: m.machineName, group: m.group, status: m.status,
-      currentProduct: m.currentProduct, productName: productNames[m.currentProduct] || m.currentProduct || '',
-      capacity: m.effectiveCapacity, actual: 0, defect: 0, thisHour: 0, prevHour: 0, lastEntry: '' };
+  function blankShift() { return { actual: 0, defect: 0, plan: 0, oee: null, entries: 0, products: {} }; }
+  function ensure(id, name, group, status, cp) {
+    return per[id] = per[id] || { machineId: id, machineName: name || id, group: group || '', status: status || 'running',
+      currentProduct: cp || '', productName: productNames[cp] || cp || '', capacity: 0, actual: 0, defect: 0, lastEntry: '',
+      shifts: { Day: blankShift(), Night: blankShift() } };
+  }
+  machines.forEach(function (m) { ensure(m.machineId, m.machineName, m.group, m.status, m.currentProduct).capacity = m.effectiveCapacity; });
+  ['Day', 'Night'].forEach(function (sd) {
+    byShiftDash[sd].byMachine.forEach(function (b) {
+      var sh = ensure(b.machineId, b.machineName).shifts[sd];
+      sh.plan = b.plan; sh.oee = b.oee;
+    });
   });
 
-  var rows = queryProduction({ dateFrom: today, dateTo: today }); // เรียงล่าสุดก่อน, ไม่รวมที่ยกเลิก
+  var rows = queryProduction({ dateFrom: addDays(today, -6), dateTo: today }); // ล่าสุดก่อน, ไม่รวมที่ยกเลิก
+  var days = {};
+  for (var i = 6; i >= 0; i--) { var dd = addDays(today, -i); days[dd] = { date: dd, Day: 0, Night: 0, defect: 0 }; }
+  var todayRows = [];
   rows.forEach(function (r) {
-    var pm = per[r.machineId];
-    if (!pm) pm = per[r.machineId] = { machineId: r.machineId, machineName: r.machineId, group: '', status: 'running', currentProduct: r.productCode,
-      productName: productNames[r.productCode] || r.productCode, capacity: 0, actual: 0, defect: 0, thisHour: 0, prevHour: 0, lastEntry: '' };
+    var sd = r.shiftDN === 'Night' ? 'Night' : 'Day';
+    if (days[r.date]) { days[r.date][sd] += r.actualQty; days[r.date].defect += r.defectQty; }
+    if (r.date !== today) return;
+    todayRows.push(r);
+    var pm = ensure(r.machineId, r.machineId, '', 'running', r.productCode);
     pm.actual += r.actualQty; pm.defect += r.defectQty;
-    if (!pm.lastEntry && r.status !== 'sort-adjust') { pm.lastEntry = String(r.timestamp || ''); if (!pm.currentProduct) { pm.currentProduct = r.productCode; pm.productName = productNames[r.productCode] || r.productCode; } }
-    var i = isShiftPeriod(r.timePeriod) ? -1 : periods.indexOf(r.timePeriod);
-    if (i < 0) { shiftEntries.actual += r.actualQty; shiftEntries.defect += r.defectQty; return; }
-    var h = hourly[i];
-    h.actual += r.actualQty; h.defect += r.defectQty;
-    h.byMachine[r.machineId] = (h.byMachine[r.machineId] || 0) + r.actualQty;
-    if (i === nowIdx) pm.thisHour += r.actualQty;
-    if (i === nowIdx - 1) pm.prevHour += r.actualQty;
+    var sh = pm.shifts[sd];
+    sh.actual += r.actualQty; sh.defect += r.defectQty;
+    if (r.status !== 'sort-adjust') { sh.entries++; sh.products[r.productCode] = productNames[r.productCode] || r.productCode; }
+    if (!pm.lastEntry && r.status !== 'sort-adjust') {
+      pm.lastEntry = String(r.timestamp || '');
+      if (!pm.currentProduct) { pm.currentProduct = r.productCode; pm.productName = productNames[r.productCode] || r.productCode; }
+    }
   });
 
-  var machineList = Object.keys(per).map(function (k) {
-    var m = per[k], b = oeeBy[k];
-    m.oee = b ? b.oee : null;
-    m.defectRate = pct(m.defect, m.actual + m.defect);
-    m.recent = m.thisHour > 0 || m.prevHour > 0;
-    return m;
-  });
   var order = machines.map(function (m) { return m.machineId; });
-  machineList.sort(function (a, b) {
+  var machineList = Object.keys(per).map(function (k) {
+    var m = per[k];
+    m.oee = oeeAll[k] ? oeeAll[k].oee : null;
+    m.defectRate = pct(m.defect, m.actual + m.defect);
+    ['Day', 'Night'].forEach(function (sd) { m.shifts[sd].products = Object.keys(m.shifts[sd].products).map(function (c) { return m.shifts[sd].products[c]; }); });
+    return m;
+  }).sort(function (a, b) {
     var ia = order.indexOf(a.machineId), ib = order.indexOf(b.machineId);
     return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib) || a.machineId.localeCompare(b.machineId);
   });
 
-  var dayPlan = Math.round(machines.reduce(function (s, m) { return s + m.effectiveCapacity * LINE_CONFIG.NET_HOURS_PER_SHIFT * 2; }, 0));
-  var ticker = rows.filter(function (r) { return r.status !== 'sort-adjust' && (r.actualQty > 0 || r.defectQty > 0); }).slice(0, 15).map(function (r) {
+  function shiftKpi(d) {
+    return { actual: d.kpi.actual, defect: d.kpi.defect, plan: d.kpi.plan, oee: d.kpi.oee, defectRate: d.kpi.defectRate,
+      reported: d.byMachine.filter(function (b) { return b.actual > 0 || b.defect > 0; }).length };
+  }
+  var ticker = todayRows.filter(function (r) { return r.status !== 'sort-adjust' && (r.actualQty > 0 || r.defectQty > 0); }).slice(0, 15).map(function (r) {
     return { timestamp: String(r.timestamp || ''), machineId: r.machineId, machineName: (per[r.machineId] || {}).machineName || r.machineId,
-      productCode: r.productCode, productName: productNames[r.productCode] || r.productCode, period: r.timePeriod,
-      actual: r.actualQty, defect: r.defectQty, employeeName: r.employeeName || '' };
+      productName: productNames[r.productCode] || r.productCode, shiftDN: r.shiftDN === 'Night' ? 'Night' : 'Day',
+      actual: r.actualQty, defect: r.defectQty };
   });
 
   return {
     success: true,
     data: {
-      lineName: LINE_CONFIG.LINE_NAME, workDate: today, serverTime: formatDate(new Date()),
-      nowPeriod: nowPeriod, nowIndex: nowIdx, shiftDN: detectShift(), periods: periods,
-      kpi: { actual: dash.kpi.actual, defect: dash.kpi.defect, defectRate: dash.kpi.defectRate, oee: dash.kpi.oee,
-        entryPlan: dash.kpi.plan, dayPlan: dayPlan, openTickets: dash.kpi.openTickets },
-      hourly: hourly.map(function (h) { return { period: h.period, actual: h.actual, defect: h.defect, byMachine: h.byMachine }; }),
-      shiftEntries: shiftEntries,
+      lineName: LINE_CONFIG.LINE_NAME, workDate: today, serverTime: formatDate(new Date()), shiftDN: detectShift(),
+      kpi: { actual: all.kpi.actual, defect: all.kpi.defect, defectRate: all.kpi.defectRate, oee: all.kpi.oee, plan: all.kpi.plan, openTickets: all.kpi.openTickets,
+        yield: pct(all.kpi.actual, all.kpi.actual + all.kpi.defect) },
+      shifts: { Day: shiftKpi(byShiftDash.Day), Night: shiftKpi(byShiftDash.Night) },
       machines: machineList,
+      week: Object.keys(days).sort().map(function (k) { var x = days[k]; x.total = x.Day + x.Night; return x; }),
       ticker: ticker
     }
   };
