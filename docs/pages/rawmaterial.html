@@ -21,6 +21,7 @@
   <div class="tabs" id="tabs">
     <button class="tab-btn" data-tab="fiber"><i class="bi bi-fire"></i> อบไฟเบอร์</button>
     <button class="tab-btn" data-tab="usage"><i class="bi bi-journal-text"></i> เบิกไฟเบอร์</button>
+    <button class="tab-btn" data-tab="stock"><i class="bi bi-stack"></i> เบิกไฟเบอร์ Arc Stack</button>
     <button class="tab-btn" data-tab="receive"><i class="bi bi-box-seam"></i> รับวัตถุดิบ</button>
   </div>
 
@@ -102,6 +103,50 @@
       <div class="small text-gray mb-2 fu-swipe">เลื่อนซ้าย-ขวาเพื่อดูทั้งใบ · บนมือถือแสดงเฉพาะแถวที่มีข้อมูล (พิมพ์ออกมาเต็มใบ)</div>
       <div id="fuSheets"></div>
       <div class="small text-gray mt-2 no-print">แตะแถวเพื่อแก้ไข</div>
+    </div>
+  </div>
+
+  <div data-panel="stock" class="hidden">
+    <div class="card no-print">
+      <div class="form-group mb-0"><label class="form-label">เครื่อง</label><div class="fu-seg" id="fsMachines"></div></div>
+    </div>
+    <div class="card no-print" id="fsLotCard"></div>
+    <div class="card no-print hidden" id="fsOpenCard">
+      <div class="card-title"><i class="bi bi-box-arrow-in-down"></i> <span id="fsOpenTitle">เปิดเบิก Order ใหม่</span></div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">เลข Order *</label><input class="form-input mono" id="fsOrder" placeholder="เช่น 001558"></div>
+        <div class="form-group"><label class="form-label">จำนวนที่เบิก (ชิ้น) *</label><input type="number" inputmode="numeric" class="form-input" id="fsRecvQty" placeholder="เช่น 100000"></div>
+        <div class="form-group"><label class="form-label">วันรับเข้า</label><input type="date" class="form-input" id="fsRecvDate"></div>
+      </div>
+      <div class="form-group"><label class="form-label">หมายเหตุ</label><input class="form-input" id="fsRecvRemark"></div>
+      <div class="btn-group">
+        <button class="btn btn-primary flex-1 btn-lg" id="fsOpenSave"><i class="bi bi-check2"></i> เปิดเบิก</button>
+        <button class="btn btn-outline hidden" id="fsOpenCancel">ยกเลิก</button>
+      </div>
+    </div>
+    <div class="card no-print hidden" id="fsUseCard">
+      <div class="card-title"><i class="bi bi-journal-plus"></i> <span id="fsUseTitle">ลงเบิกผลิตรายวัน</span></div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">วันที่ใช้ไฟเบอร์</label><input type="date" class="form-input" id="fsDate"></div>
+        <div class="form-group"><label class="form-label">กะ</label><div class="fu-seg" id="fsShift"><button data-v="Day">กะเช้า</button><button data-v="Night">กะดึก</button></div></div>
+      </div>
+      <div class="form-group"><label class="form-label">จำนวน (ชิ้น) *</label>
+        <input type="number" inputmode="numeric" class="form-input fs-qty" id="fsQty" placeholder="จำนวนชิ้น">
+        <div class="fu-help" id="fsHelp"></div></div>
+      <div class="form-group"><label class="form-label">หมายเหตุ</label><input class="form-input" id="fsRemark"></div>
+      <div class="btn-group fu-actions">
+        <button class="btn btn-success flex-1 btn-lg" id="fsSave"><i class="bi bi-check2"></i> บันทึก</button>
+        <button class="btn btn-outline hidden" id="fsCancelEdit">ยกเลิกแก้ไข</button>
+        <button class="btn btn-danger hidden" id="fsDelete">ลบ</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title no-print"><i class="bi bi-table"></i> ตารางรับเข้าไฟเบอร์ <span class="spacer"></span>
+        <select class="form-input fu-filter" id="fsRange"><option value="3">3 Order ล่าสุด</option><option value="10">10 Order ล่าสุด</option><option value="0">ทั้งหมด</option></select>
+        <button class="btn btn-outline btn-sm" onclick="window.print()"><i class="bi bi-printer"></i> พิมพ์</button></div>
+      <div class="small text-gray mb-2 fu-swipe">เลื่อนซ้าย-ขวาเพื่อดูทั้งใบ</div>
+      <div id="fsSheet"></div>
+      <div class="small text-gray mt-2 no-print">แตะแถวยอดเบิกเพื่อแก้ไข (แก้ได้เฉพาะ Order ที่ยังเปิดอยู่)</div>
     </div>
   </div>
 
@@ -213,6 +258,21 @@
 .fu-qty .plus { font-weight: 700; width: 14px; text-align: center; color: var(--gray); }
 .fu-help { margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: var(--bg); font-size: 13px; }
 .fu-filter { width: auto; min-width: 130px; padding: 6px 8px; }
+/* ---- เบิกไฟเบอร์ Arc Stack (ต่อ Order) ---- */
+.fs-lot-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.fs-lot-head .order { font-size: 22px; font-weight: 700; font-family: 'IBM Plex Mono', monospace; }
+.fs-nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0; }
+.fs-nums div { background: var(--bg); border-radius: 8px; padding: 8px 10px; }
+.fs-nums b { display: block; font-size: 22px; font-family: 'IBM Plex Mono', monospace; }
+.fs-nums .bal b { color: var(--success); } .fs-nums .bal.low b { color: var(--orange); }
+.fs-bar { height: 12px; border-radius: 6px; background: var(--gray-light); overflow: hidden; }
+.fs-bar span { display: block; height: 100%; background: var(--success); }
+.fs-bar.low span { background: var(--orange); }
+.fs-qty { font-size: 22px; height: 54px; font-weight: 700; }
+#fsMachines button { flex: 1; } #fsMachines button small { display: block; font-weight: 500; font-size: 12px; opacity: .8; }
+.fu-sheet tr.fs-lot td { border-top-width: 2px; }
+.fu-sheet tr.fs-closed td.o { text-decoration: line-through; }
+@media print { [data-panel="stock"] .card { box-shadow: none; border: none; padding: 0; } }
 /* ใบกระดาษ "ยอดการใช้ไฟเบอร์ Cut Chamber ประจำวัน" */
 .fu-sheet-wrap { overflow-x: auto; margin-bottom: 16px; }
 .fu-sheet { border-collapse: collapse; table-layout: fixed; width: 100%; min-width: 760px; max-width: 900px; margin: 0 auto; color: #000; background: #fff; font-size: 14px; }
@@ -249,7 +309,7 @@ const FiberTag = (() => {
   if (!UI.initPage('rawmaterial', 'วัตถุดิบ', 'bi-box-seam')) return;
   const $ = (id) => document.getElementById(id);
   const canFiber = Auth.hasKey('fiber'), canReceive = Auth.hasKey('rawmaterial');
-  if (!canFiber) { document.querySelector('[data-tab="fiber"]').remove(); document.querySelector('[data-tab="usage"]').remove(); }
+  if (!canFiber) ['fiber', 'usage', 'stock'].forEach((t) => document.querySelector(`[data-tab="${t}"]`).remove());
   if (!canReceive) document.querySelector('[data-tab="receive"]').remove();
   const TAB_KEY = APP_CONFIG.STORAGE_PREFIX + 'rawmaterial_tab';
   let started = {};
@@ -257,7 +317,7 @@ const FiberTag = (() => {
     document.querySelectorAll('.tab-btn').forEach((x) => x.classList.toggle('active', x.dataset.tab === tab));
     document.querySelectorAll('[data-panel]').forEach((p) => p.classList.toggle('hidden', p.dataset.panel !== tab));
     try { localStorage.setItem(TAB_KEY, tab); } catch (e) {}
-    if (!started[tab]) { started[tab] = true; ({ fiber: initFiber, usage: initUsage, receive: initReceive })[tab](); }
+    if (!started[tab]) { started[tab] = true; ({ fiber: initFiber, usage: initUsage, stock: initStock, receive: initReceive })[tab](); }
   }
   $('tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) showTab(b.dataset.tab); });
 
@@ -683,6 +743,205 @@ const FiberTag = (() => {
       });
     };
     UI.showLoading(); fuLoad().finally(() => UI.hideLoading());
+  }
+
+  // ================= เบิกไฟเบอร์ Arc Stack (เบิกเป็นชิ้นต่อ Order → ลงเบิกรายวันจนครบ → เปิดเบิกใหม่) =================
+  let fs = null, fsMc = '', fsShift = '', fsEdit = null, fsOpenMode = '';
+  const fsReq = UI.requestIdKeeper(), fsOpenReq = UI.requestIdKeeper(), fsIsSup = Auth.hasRole('supervisor');
+  const FS_MC_KEY = APP_CONFIG.STORAGE_PREFIX + 'fiberstock_machine';
+  const fsMcOf = (id) => (fs && fs.machines.find((m) => m.machineId === id)) || null;
+  const fsN = (n) => Number(n || 0).toLocaleString('en-US');
+  const fsDMY = (d) => { const p = String(d || '').slice(0, 10).split('-'); return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : ''; };
+  const fsLots = () => fs.lots.filter((l) => l.machineId === fsMc).sort((a, b) => String(b.timestamp).localeCompare(String(a.timestamp)));
+  const fsOpen = () => fsLots().find((l) => l.status === 'open') || null;
+  /** Order ที่ยังแก้ยอดได้ = เปิดอยู่ หรือ Order ล่าสุดที่ปิดเพราะใช้ครบ */
+  const fsEditable = (lot) => !!lot && (lot.status === 'open' || (lot.status === 'closed' && lot.closeReason === 'ใช้ครบ' && fsLots()[0] === lot));
+
+  async function fsLoad() {
+    const r = await API.get('getFiberStock', {});
+    if (!r.success) return UI.showToast(r.message, 'error');
+    fs = r.data;
+    if (!fsMcOf(fsMc)) fsMc = (fs.machines[0] || {}).machineId || '';
+    fsRender();
+  }
+  function fsRender() {
+    if (!fs) return;
+    $('fsMachines').innerHTML = fs.machines.map((m) => {
+      const o = fs.lots.find((l) => l.machineId === m.machineId && l.status === 'open');
+      return `<button class="${m.machineId === fsMc ? 'active' : ''}" data-m="${UI.esc(m.machineId)}">${UI.esc(m.label)} ${UI.esc(m.no)}<small>${o ? 'คงเหลือ ' + fsN(o.balance) : 'ยังไม่เปิดเบิก'}</small></button>`;
+    }).join('');
+    fsRenderLot(); fsRenderSheet();
+  }
+  function fsRenderLot() {
+    if (!fs) return; // ยังโหลดข้อมูลไม่เสร็จ
+    const lot = fsOpen(), m = fsMcOf(fsMc) || {};
+    if (!lot) {
+      const last = fsLots()[0];
+      $('fsLotCard').innerHTML = `<div class="card-title"><i class="bi bi-inbox"></i> ${UI.esc(m.label || '')} ${UI.esc(m.no || '')} — ไม่มี Order ที่เปิดเบิก</div>` +
+        (last ? `<div class="small text-gray">Order ล่าสุด <b class="mono">${UI.esc(last.orderNo)}</b> ${last.status === 'closed' ? 'ปิดแล้ว' : ''} (${UI.esc(last.closeReason || '')}) ${fsDMY(last.closedAt)}</div>` : '<div class="small text-gray">ยังไม่เคยเปิดเบิก</div>');
+      if (fsOpenMode !== 'edit') fsOpenMode = 'new';
+    } else {
+      const pct = lot.receivedQty ? Math.max(0, Math.min(100, lot.balance / lot.receivedQty * 100)) : 0, low = pct < 15;
+      $('fsLotCard').innerHTML = `<div class="fs-lot-head"><span class="small text-gray">Order ที่เปิดเบิก</span><span class="order">${UI.esc(lot.orderNo)}</span>
+          <span class="small text-gray">${UI.esc(m.label)} ${UI.esc(m.no)} · รับเข้า ${fsDMY(lot.receiveDate)} · ${UI.esc(lot.recorderName)}</span></div>
+        <div class="fs-nums"><div>เบิกมา<b>${fsN(lot.receivedQty)}</b></div><div>ใช้ไปแล้ว<b>${fsN(lot.usedQty)}</b></div><div class="bal ${low ? 'low' : ''}">คงเหลือ<b>${fsN(lot.balance)}</b></div></div>
+        <div class="fs-bar ${low ? 'low' : ''}"><span style="width:${pct.toFixed(1)}%"></span></div>
+        <div class="small text-gray mt-2">ลงเบิกผลิตทุกวันจนคงเหลือ = 0 → ระบบปิด Order ให้อัตโนมัติ แล้วจึงเปิดเบิก Order ใหม่ได้</div>
+        ${fsIsSup ? `<div class="fb-actions"><button class="btn btn-outline btn-sm" id="fsEditLot"><i class="bi bi-pencil"></i> แก้ไข Order</button>
+          <button class="btn btn-outline btn-sm" id="fsCloseLot"><i class="bi bi-x-circle"></i> ปิดยอด (เหลือค้าง)</button>
+          ${lot.usedQty ? '' : '<button class="btn btn-danger btn-sm" id="fsCancelLot"><i class="bi bi-trash"></i> ยกเลิก Order</button>'}</div>` : ''}`;
+      if (fsOpenMode === 'new') fsOpenMode = '';
+    }
+    $('fsOpenCard').classList.toggle('hidden', !fsOpenMode);
+    $('fsOpenCancel').classList.toggle('hidden', fsOpenMode !== 'edit');
+    $('fsOpenTitle').textContent = fsOpenMode === 'edit' ? 'แก้ไข Order (หัวหน้า)' : 'เปิดเบิก Order ใหม่';
+    $('fsOpenSave').innerHTML = fsOpenMode === 'edit' ? '<i class="bi bi-check2"></i> บันทึกการแก้ไข' : '<i class="bi bi-check2"></i> เปิดเบิก';
+    const useLot = fsEdit ? fs.lots.find((l) => l.stockId === fsEdit.stockId) : lot;
+    $('fsUseCard').classList.toggle('hidden', !useLot);
+    [...$('fsShift').children].forEach((b) => b.classList.toggle('active', b.dataset.v === fsShift));
+    fsRenderHelp();
+  }
+  function fsProduced() { return (fs.produced || {})[$('fsDate').value + '|' + fsMc + '|' + fsShift] || 0; }
+  function fsRenderHelp() {
+    if (!fs) return;
+    const lot = fsEdit ? fs.lots.find((l) => l.stockId === fsEdit.stockId) : fsOpen();
+    if (!lot) { $('fsHelp').innerHTML = ''; return; }
+    const bal = lot.balance + (fsEdit ? fsEdit.qty : 0), q = Number($('fsQty').value) || 0, prod = fsProduced();
+    $('fsHelp').innerHTML = `คงเหลือ Order <b class="mono">${UI.esc(lot.orderNo)}</b>: <b>${fsN(bal)}</b> ชิ้น` +
+      (q ? ` → หลังบันทึก <b style="color:${q > bal ? 'var(--primary)' : 'inherit'}">${fsN(bal - q)}</b>${q > bal ? ' (เกินยอดคงเหลือ)' : (q === bal ? ' (ครบ Order — ปิดอัตโนมัติ)' : '')}` : '') +
+      `<br>ยอดผลิตกะนี้ (จากบันทึกยอด): <b>${fsN(prod)}</b>` + (prod ? ` <button class="btn btn-outline btn-sm" id="fsFillProd">ใช้ยอดนี้</button>` : '') +
+      (bal > 0 ? ` <button class="btn btn-outline btn-sm" id="fsFillAll">ใช้ที่เหลือทั้งหมด (${fsN(bal)})</button>` : '');
+  }
+  function fsRenderSheet() {
+    const m = fsMcOf(fsMc) || {}, n = Number($('fsRange').value);
+    let lots = fsLots(); if (n) lots = lots.slice(0, n);
+    lots = lots.slice().reverse(); // ใบกระดาษเรียงเก่า → ใหม่
+    const col = '<colgroup><col style="width:12%"><col style="width:11%"><col style="width:12%"><col style="width:11%"><col style="width:11%"><col style="width:17%"><col style="width:8%"><col style="width:18%"></colgroup>';
+    const head = `<tr class="t"><td colspan="8">${UI.esc(fs.title)} · ${UI.esc(m.label || '')} ${UI.esc(m.no || '')}</td></tr>
+      <tr class="h"><td>วันรับเข้า</td><td>จำนวน</td><td>วันที่ใช้ไฟเบอร์</td><td>จำนวน</td><td>คงเหลือ</td><td>ลงชื่อ</td><td>เครื่อง</td><td>Order</td></tr>`;
+    let body = '';
+    lots.forEach((l) => {
+      const uses = fs.uses.filter((u) => u.stockId === l.stockId).sort((a, b) => (a.date + (a.shiftDN === 'Night' ? 1 : 0) + a.timestamp).localeCompare(b.date + (b.shiftDN === 'Night' ? 1 : 0) + b.timestamp));
+      const ed = fsEditable(l), cls = l.status === 'closed' ? 'fs-closed' : '';
+      let bal = l.receivedQty;
+      body += `<tr class="r fs-lot ${cls}"><td>${fsDMY(l.receiveDate)}</td><td><b>${fsN(l.receivedQty)}</b></td><td></td><td></td><td>${fsN(l.receivedQty)}</td><td>${UI.esc(l.recorderName)}</td><td>${UI.esc(m.no || '')}</td><td class="o mono"><b>${UI.esc(l.orderNo)}</b></td></tr>`;
+      uses.forEach((u) => {
+        bal -= u.qty;
+        body += `<tr class="r ${ed ? 'click' : ''}" data-use="${UI.esc(u.useId)}"><td></td><td></td><td>${fsDMY(u.date)}${u.shiftDN === 'Night' ? ' N' : ''}</td><td>${fsN(u.qty)}</td><td>${fsN(bal)}</td><td>${UI.esc(u.recorderName)}</td><td>${UI.esc(m.no || '')}</td><td class="l small">${UI.esc(u.remark)}</td></tr>`;
+      });
+      if (l.status === 'closed') body += `<tr class="r"><td colspan="8" class="l small">ปิด Order ${UI.esc(l.orderNo)} ${fsDMY(l.closedAt)} — ${UI.esc(l.closeReason)} (${UI.esc(l.closedBy)})</td></tr>`;
+    });
+    if (!lots.length) body = '<tr class="r"><td colspan="8">ยังไม่มีข้อมูล</td></tr>';
+    $('fsSheet').innerHTML = `<div class="fu-sheet-wrap"><table class="fu-sheet">${col}${head}${body}</table></div>`;
+  }
+  function fsReset(keepCtx) {
+    fsEdit = null; fsReq.reset();
+    $('fsQty').value = ''; $('fsRemark').value = '';
+    if (!keepCtx) { $('fsDate').value = UI.getToday(); fsShift = UI.isDayHour(UI.getBkkHour()) ? 'Day' : 'Night'; }
+    $('fsUseTitle').textContent = 'ลงเบิกผลิตรายวัน';
+    $('fsCancelEdit').classList.add('hidden'); $('fsDelete').classList.add('hidden');
+    fsRenderLot();
+  }
+  function fsOpenUseEdit(id) {
+    const u = fs.uses.find((x) => x.useId === id); if (!u) return;
+    const lot = fs.lots.find((l) => l.stockId === u.stockId);
+    if (!fsEditable(lot)) return UI.showToast('Order นี้ปิดไปแล้ว — แก้ไขไม่ได้', 'warning');
+    fsEdit = u; fsShift = u.shiftDN; $('fsDate').value = u.date; $('fsQty').value = u.qty; $('fsRemark').value = u.remark;
+    $('fsUseTitle').textContent = `แก้ไขยอดเบิก ${fsDMY(u.date)} · Order ${lot.orderNo} · บันทึกโดย ${u.recorderName}`;
+    $('fsCancelEdit').classList.remove('hidden');
+    $('fsDelete').classList.toggle('hidden', u.recordedBy !== fuUser.employeeId && !fsIsSup);
+    fsRenderLot();
+    $('fsUseCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  function fsFillOpenForm(lot) {
+    $('fsOrder').value = lot ? lot.orderNo : ''; $('fsRecvQty').value = lot ? lot.receivedQty : '';
+    $('fsRecvDate').value = lot ? String(lot.receiveDate).slice(0, 10) : UI.getToday(); $('fsRecvRemark').value = lot ? lot.remark : '';
+  }
+
+  function initStock() {
+    $('fsDate').max = UI.getToday(); $('fsRecvDate').max = UI.getToday(); $('fsRecvDate').value = UI.getToday();
+    try { fsMc = localStorage.getItem(FS_MC_KEY) || ''; } catch (e) {}
+    fsReset();
+    $('fsMachines').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-m]'); if (!b) return;
+      fsMc = b.dataset.m; try { localStorage.setItem(FS_MC_KEY, fsMc); } catch (er) {}
+      fsOpenMode = ''; fsFillOpenForm(null); fsReset(true); fsRender();
+    });
+    $('fsShift').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (b) { fsShift = b.dataset.v; fsRenderLot(); } });
+    $('fsDate').onchange = () => { if (!$('fsDate').value) $('fsDate').value = UI.getToday(); fsRenderHelp(); };
+    $('fsQty').addEventListener('input', fsRenderHelp);
+    $('fsHelp').addEventListener('click', (e) => {
+      const lot = fsEdit ? fs.lots.find((l) => l.stockId === fsEdit.stockId) : fsOpen(); if (!lot) return;
+      const bal = lot.balance + (fsEdit ? fsEdit.qty : 0);
+      if (e.target.closest('#fsFillProd')) $('fsQty').value = Math.min(bal, fsProduced());
+      else if (e.target.closest('#fsFillAll')) $('fsQty').value = bal;
+      else return;
+      fsRenderHelp();
+    });
+    $('fsRange').onchange = fsRenderSheet;
+    $('fsSheet').addEventListener('click', (e) => { const tr = e.target.closest('tr[data-use]'); if (tr && tr.classList.contains('click')) fsOpenUseEdit(tr.dataset.use); });
+    $('fsCancelEdit').onclick = () => fsReset(true);
+    $('fsLotCard').addEventListener('click', async (e) => {
+      const lot = fsOpen(); if (!lot) return;
+      if (e.target.closest('#fsEditLot')) { fsOpenMode = 'edit'; fsFillOpenForm(lot); fsRenderLot(); $('fsOpenCard').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+      const closeBtn = e.target.closest('#fsCloseLot'), cancelBtn = e.target.closest('#fsCancelLot');
+      if (closeBtn) {
+        const reason = (await UI.prompt({ title: `ปิดยอด Order ${lot.orderNo}?`, message: `คงเหลือ ${fsN(lot.balance)} ชิ้นจะไม่ถูกนับต่อ แล้วเปิดเบิก Order ใหม่ได้`, placeholder: 'เหตุผล เช่น ไฟเบอร์เสีย / คืนคลัง', okText: 'ปิดยอด', required: true, danger: true }) || '').trim();
+        if (!reason) return;
+        UI.withButton(closeBtn, async () => {
+          const r = await API.post('closeFiberStock', { stockId: lot.stockId, reason: reason.trim() });
+          if (!r.success) return UI.showToast(r.message, 'error');
+          UI.showToast('ปิดยอดแล้ว — เปิดเบิก Order ใหม่ได้', 'success'); await fsLoad();
+        });
+      }
+      if (cancelBtn) {
+        if (!await UI.confirm({ title: `ยกเลิก Order ${lot.orderNo}?`, danger: true })) return;
+        UI.withButton(cancelBtn, async () => {
+          const r = await API.post('cancelFiberStock', { stockId: lot.stockId });
+          if (!r.success) return UI.showToast(r.message, 'error');
+          UI.showToast('ยกเลิกแล้ว', 'success'); await fsLoad();
+        });
+      }
+    });
+    $('fsOpenCancel').onclick = () => { fsOpenMode = ''; fsRenderLot(); };
+    $('fsOpenSave').onclick = () => UI.withButton($('fsOpenSave'), async () => {
+      const orderNo = $('fsOrder').value.trim(), qty = Number($('fsRecvQty').value);
+      if (!orderNo) return UI.showToast('กรุณากรอกเลข Order', 'warning');
+      if (!(qty > 0)) return UI.showToast('กรุณากรอกจำนวนที่เบิก (ชิ้น)', 'warning');
+      let r;
+      if (fsOpenMode === 'edit') {
+        const lot = fsOpen(); if (!lot) return;
+        r = await API.post('updateFiberStock', { stockId: lot.stockId, data: { orderNo, receivedQty: qty, receiveDate: $('fsRecvDate').value } });
+      } else {
+        if (!await UI.confirm({ title: `เปิดเบิก Order ${orderNo}`, message: `${fsN(qty)} ชิ้น · ${(fsMcOf(fsMc) || {}).label || ''}` })) return;
+        const data = { machineId: fsMc, orderNo, receivedQty: qty, receiveDate: $('fsRecvDate').value, remark: $('fsRecvRemark').value.trim() };
+        data.clientRequestId = fsOpenReq.get(data);
+        r = await API.post('openFiberStock', { data });
+      }
+      if (!r.success) return UI.showToast(r.message, 'error');
+      UI.showToast(fsOpenMode === 'edit' ? 'แก้ไขแล้ว' : 'เปิดเบิกแล้ว — ลงเบิกผลิตรายวันได้เลย', 'success');
+      fsOpenMode = ''; fsOpenReq.reset(); fsFillOpenForm(null); await fsLoad();
+    });
+    $('fsSave').onclick = () => UI.withButton($('fsSave'), async () => {
+      if (!fsShift) return UI.showToast('กรุณาเลือกกะ', 'warning');
+      const qty = Number($('fsQty').value);
+      if (!(qty > 0)) return UI.showToast('กรุณากรอกจำนวนชิ้น', 'warning');
+      const data = { useId: fsEdit ? fsEdit.useId : '', machineId: fsMc, date: $('fsDate').value, shiftDN: fsShift, qty, remark: $('fsRemark').value.trim() };
+      data.clientRequestId = fsReq.get(data);
+      const r = await API.post('saveFiberStockUse', { data });
+      if (!r.success) return UI.showToast(r.message, 'error');
+      UI.showToast(r.closed ? `ครบ Order ${r.orderNo} แล้ว — ปิดอัตโนมัติ เปิดเบิก Order ใหม่ได้` : `บันทึกแล้ว · คงเหลือ ${fsN(r.balance)} ชิ้น`, 'success');
+      fsReset(true); await fsLoad();
+    });
+    $('fsDelete').onclick = async () => {
+      if (!fsEdit || !await UI.confirm({ title: 'ลบยอดเบิกนี้?', danger: true })) return;
+      UI.withButton($('fsDelete'), async () => {
+        const r = await API.post('cancelFiberStockUse', { useId: fsEdit.useId });
+        if (!r.success) return UI.showToast(r.message, 'error');
+        UI.showToast('ลบแล้ว', 'success'); fsReset(true); await fsLoad();
+      });
+    };
+    UI.showLoading(); fsLoad().finally(() => UI.hideLoading());
   }
 
   let first = 'fiber';

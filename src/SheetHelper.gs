@@ -8,7 +8,7 @@ var MASTER_CACHE_KEY = 'amc_masters_v1';
 var MASTER_SHEETS = ['Machines', 'Products', 'BOM', 'MaterialAlias'];
 
 // คอลัมน์ที่บังคับเป็นข้อความ (กันรหัส 0012 → 12, วันที่ถูกแปลงเป็น Date)
-var TEXT_COLUMN_RE = /(ID|Code|^PIN|Date|^Timestamp|^TimePeriod|At$|LotNumber|RefNo|CartonNo|YearMonth|Shift)$/;
+var TEXT_COLUMN_RE = /(ID|Code|^PIN|Date|^Timestamp|^TimePeriod|At$|LotNumber|RefNo|CartonNo|YearMonth|Shift|OrderNo)$/;
 
 function getSpreadsheet() {
   if (!_ss) _ss = SpreadsheetApp.openById(LINE_CONFIG.SPREADSHEET_ID);
