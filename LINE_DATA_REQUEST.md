@@ -60,6 +60,11 @@
 | F5 | รายชื่อตู้อบ (`OVENS`) | ตู้อบ 1 |
 | F6 | บล็อกการลงยอดผลิต ถ้าเครื่องไม่มีไฟเบอร์ที่อบครบ (`BLOCK_PRODUCTION`) | ปิด — เปิดเมื่อทุกเครื่องเริ่มใช้แท็กแล้ว |
 
+## G. เบิกไฟเบอร์ Arc Stack (เมนู วัตถุดิบ > เบิกไฟเบอร์ Arc Stack) — `LINE_CONFIG.FIBER_STOCK`
+| # | ข้อมูล | ค่าปัจจุบัน (ชั่วคราว) |
+|---|---|---|
+| G1 | หมายเลขในใบ (ช่อง #) ของ Arc Stack High (`MACHINES[].no`) | #1 (Medium = #1 ตามใบจริง) |
+
 ## E. เชื่อมระบบซ่อมส่วนกลาง (Maintenance-Management-System)
 - แจ้งซ่อมในเว็บนี้ → ส่งเป็นใบ BM ในระบบซ่อมกลาง (ไลน์หลัก `Assembly M/C`) อัตโนมัติ ; ปิดงานที่ระบบซ่อมกลาง → ปิดงานที่นี่ (ดึงสถานะทุก ~2 นาทีตอนเปิดหน้าแจ้งซ่อม หรือรัน `installMmsSyncTrigger` ครั้งเดียวให้ sync ทุก 10 นาที)
 - ตั้งค่าที่ `LINE_CONFIG.MMS` (`src/Config.gs`) ; ใน Settings ของระบบซ่อมกลาง ควรเพิ่ม Station `Arc chute Beta` (Parent `Arc chute`) และ Line `Arc Stack` + Station `Arc Stack medium` / `Arc Stack High`

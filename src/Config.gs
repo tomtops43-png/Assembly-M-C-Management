@@ -249,7 +249,7 @@ var LINE_CONFIG = {
 
   // ---- เบิกไฟเบอร์ (เมนู วัตถุดิบ > เบิกไฟเบอร์) — ใบ "ยอดการใช้ไฟเบอร์ Cut Chamber ประจำวัน" ----
   // 1 รายการ = 1 ชุดที่เบิก ; rolls = จำนวนม้วนต่อชุดของเครื่องนั้น ; label = หมายเลขเครื่องที่แสดงในใบ
-  // Arc Stack ไม่ต้องลง ; ไม่ผูกกับแท็กอบไฟเบอร์
+  // Arc Stack ไม่ลงที่นี่ (ใช้ FIBER_STOCK ข้างล่าง) ; ไม่ผูกกับแท็กอบไฟเบอร์
   FIBER_USAGE: {
     TITLE: 'ยอดการใช้ไฟเบอร์ Cut Chamber ประจำวัน',
     ROWS_PER_PAGE: 33, // จำนวนแถวต่อหน้าในใบกระดาษ
@@ -260,6 +260,18 @@ var LINE_CONFIG = {
       { id: 'AC-BETA', label: '#3', rolls: 4 },
       { id: 'GV-2', label: 'GV2', rolls: 1, // GV2 ต้องเลือกรุ่นที่ผลิต (6 / 9 Plate)
         variants: [{ product: 'W813890060190-JR', name: '6 Plate', short: '6P' }, { product: 'W813890890211-JR', name: '9 Plate', short: '9P' }] }
+    ]
+  },
+
+  // ---- เบิกไฟเบอร์ Arc Stack (เมนู วัตถุดิบ > เบิกไฟเบอร์ Arc Stack) — ใบ "ตารางรับเข้าไฟเบอร์ Cut Chamber" ----
+  // เบิกเป็นชิ้นต่อ Order → พนักงานลงเบิกผลิตรายวัน ยอดคงเหลือลดลงจนครบ → ปิด Order อัตโนมัติ → ถึงเปิดเบิก Order ใหม่ได้
+  // เครื่องละ 1 Order ที่เปิดอยู่ ; no = หมายเลขในใบ (ช่อง #1)
+  FIBER_STOCK: {
+    TITLE: 'ตารางรับเข้าไฟเบอร์ Cut Chamber',
+    UNIT: 'ชิ้น',
+    MACHINES: [
+      { id: 'AS-MED', label: 'Arc Stack Medium', no: '#1' },
+      { id: 'AS-HIGH', label: 'Arc Stack High', no: '#1' } // TODO(ข้อมูลไลน์) หมายเลขในใบของ High
     ]
   },
 
@@ -337,6 +349,8 @@ var SHEET_SCHEMAS = {
   FiberRolls: ['RollID', 'CreatedAt', 'CreatedBy', 'PartCode', 'LotNumber', 'Oven', 'Status', 'Cycle', 'DryStart', 'ReadyAt', 'OutAt', 'ExpireAt', 'MachineID', 'Moisture', 'UpdatedAt', 'UpdatedBy', 'UpdatedByName', 'Remark'],
   FiberLog: ['LogID', 'Timestamp', 'RollID', 'Action', 'Cycle', 'MachineID', 'Moisture', 'ByID', 'ByName', 'Remark'],
   FiberUsage: ['UsageID', 'Timestamp', 'Date', 'ShiftDN', 'MachineID', 'ProductCode', 'Rolls', 'Weight', 'Scrap', 'Qtys', 'TotalQty', 'Remark', 'RecordedBy', 'RecorderName', 'Status', 'ClientRequestID', 'UpdatedAt', 'UpdatedBy'],
+  FiberStock: ['StockID', 'Timestamp', 'ReceiveDate', 'MachineID', 'OrderNo', 'ReceivedQty', 'UsedQty', 'Status', 'RecordedBy', 'RecorderName', 'Remark', 'ClosedAt', 'ClosedBy', 'CloseReason', 'UpdatedAt', 'UpdatedBy'],
+  FiberStockUse: ['UseID', 'Timestamp', 'StockID', 'Date', 'ShiftDN', 'MachineID', 'Qty', 'RecordedBy', 'RecorderName', 'Remark', 'Status', 'ClientRequestID', 'UpdatedAt', 'UpdatedBy'],
   SortingLog: ['JobID', 'Timestamp', 'Date', 'Shift', 'ShiftDN', 'MachineID', 'ProductCode', 'FoundProcess', 'TotalQty', 'GoodQty', 'DefectQty', 'DefectDetails', 'Status', 'RegisteredBy', 'RegisteredByName', 'SortedBy', 'SortedByName', 'PulledAt', 'CompletedAt', 'Remark', 'JobOrderID'],
   DisassemblyLog: ['JobID', 'Timestamp', 'Date', 'Shift', 'MachineID', 'ProductCode', 'SourceType', 'SourceRef', 'JobOrderID', 'TotalQty', 'DoneQty', 'MatDetails', 'Status', 'RegisteredBy', 'RegisteredByName', 'WorkedBy', 'WorkedByName', 'PulledAt', 'CompletedAt', 'Remark'],
   WasteLog: ['WasteID', 'Timestamp', 'Date', 'RecordedBy', 'RecorderName', 'WasteType', 'WeightKg', 'Remark', 'Category'],
