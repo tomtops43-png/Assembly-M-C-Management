@@ -114,10 +114,11 @@
     <div class="card no-print hidden" id="fsOpenCard">
       <div class="card-title"><i class="bi bi-box-arrow-in-down"></i> <span id="fsOpenTitle">เปิดเบิก Order ใหม่</span></div>
       <div class="form-row">
-        <div class="form-group"><label class="form-label">เลข Order *</label><input class="form-input mono" id="fsOrder" placeholder="เช่น 001558"></div>
+        <div class="form-group"><label class="form-label">เลข Order *</label><input class="form-input mono" id="fsOrder" list="fsOrderList" autocomplete="off" placeholder="เลือกจากแผนผลิต หรือพิมพ์เอง"><datalist id="fsOrderList"></datalist></div>
         <div class="form-group"><label class="form-label">จำนวนที่เบิก (ชิ้น) *</label><input type="number" inputmode="numeric" class="form-input" id="fsRecvQty" placeholder="เช่น 100000"></div>
         <div class="form-group"><label class="form-label">วันรับเข้า</label><input type="date" class="form-input" id="fsRecvDate"></div>
       </div>
+      <div class="form-group hidden" id="fsJoWrap"><label class="form-label">Order จากแผนผลิตของเครื่องนี้ (แตะเพื่อเลือก)</label><div class="fs-jo" id="fsJoList"></div></div>
       <div class="form-group"><label class="form-label">หมายเหตุ</label><input class="form-input" id="fsRecvRemark"></div>
       <div class="btn-group">
         <button class="btn btn-primary flex-1 btn-lg" id="fsOpenSave"><i class="bi bi-check2"></i> เปิดเบิก</button>
@@ -260,6 +261,12 @@
 .fu-filter { width: auto; min-width: 130px; padding: 6px 8px; }
 /* ---- เบิกไฟเบอร์ Arc Stack (ต่อ Order) ---- */
 .fs-lot-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.fs-jo { display: flex; gap: 8px; flex-wrap: wrap; }
+.fs-jo button { padding: 8px 12px; border-radius: 8px; border: 1px solid var(--gray-light); background: #fff; font-family: inherit; cursor: pointer; text-align: left; line-height: 1.3; }
+.fs-jo button b { font-family: 'IBM Plex Mono', monospace; font-size: 15px; }
+.fs-jo button small { display: block; color: var(--gray); font-size: 12px; }
+.fs-jo button.active { background: var(--ink); color: #fff; border-color: var(--ink); }
+.fs-jo button.active small { color: #ddd; }
 .fs-lot-head .order { font-size: 22px; font-weight: 700; font-family: 'IBM Plex Mono', monospace; }
 .fs-nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0; }
 .fs-nums div { background: var(--bg); border-radius: 8px; padding: 8px 10px; }
@@ -746,7 +753,7 @@ const FiberTag = (() => {
   }
 
   // ================= เบิกไฟเบอร์ Arc Stack (เบิกเป็นชิ้นต่อ Order → ลงเบิกรายวันจนครบ → เปิดเบิกใหม่) =================
-  let fs = null, fsMc = '', fsShift = '', fsEdit = null, fsOpenMode = '';
+  let fs = null, fsMc = '', fsShift = '', fsEdit = null, fsOpenMode = '', fsJo = [];
   const fsReq = UI.requestIdKeeper(), fsOpenReq = UI.requestIdKeeper(), fsIsSup = Auth.hasRole('supervisor');
   const FS_MC_KEY = APP_CONFIG.STORAGE_PREFIX + 'fiberstock_machine';
   const fsMcOf = (id) => (fs && fs.machines.find((m) => m.machineId === id)) || null;
@@ -758,9 +765,9 @@ const FiberTag = (() => {
   const fsEditable = (lot) => !!lot && (lot.status === 'open' || (lot.status === 'closed' && lot.closeReason === 'ใช้ครบ' && fsLots()[0] === lot));
 
   async function fsLoad() {
-    const r = await API.get('getFiberStock', {});
+    const [r, jo] = await Promise.all([API.get('getFiberStock', {}), API.get('getJobOrderOptions', { filters: {} }).catch(() => null)]);
     if (!r.success) return UI.showToast(r.message, 'error');
-    fs = r.data;
+    fs = r.data; fsJo = jo && jo.success ? jo.data : [];
     if (!fsMcOf(fsMc)) fsMc = (fs.machines[0] || {}).machineId || '';
     fsRender();
   }
@@ -799,7 +806,23 @@ const FiberTag = (() => {
     const useLot = fsEdit ? fs.lots.find((l) => l.stockId === fsEdit.stockId) : lot;
     $('fsUseCard').classList.toggle('hidden', !useLot);
     [...$('fsShift').children].forEach((b) => b.classList.toggle('active', b.dataset.v === fsShift));
+    fsRenderJo();
     fsRenderHelp();
+  }
+  /** Order จากแผนผลิต (Job Order ที่ยังเปิดอยู่ของเครื่องนี้) — ไม่รวมเลขชั่วคราว TMO- และ Order ที่เคยเปิดเบิกที่เครื่องนี้แล้ว */
+  function fsJoOptions() {
+    const cur = fsOpenMode === 'edit' ? (fsOpen() || {}).orderNo : '';
+    const used = new Set(fs.lots.filter((l) => l.machineId === fsMc && l.orderNo !== cur).map((l) => l.orderNo));
+    return fsJo.filter((j) => !j.isTemp && !used.has(j.jobOrderId) &&
+      (!j.machineIds.length || j.machineIds.includes('ALL') || j.machineIds.includes(fsMc)));
+  }
+  function fsRenderJo() {
+    if (!fsOpenMode) { $('fsJoWrap').classList.add('hidden'); return; }
+    const list = fsJoOptions(), cur = $('fsOrder').value.trim();
+    $('fsOrderList').innerHTML = list.map((j) => `<option value="${UI.esc(j.jobOrderId)}">${UI.esc(j.productCode)} · แผน ${fsN(j.plannedQty)}</option>`).join('');
+    $('fsJoWrap').classList.toggle('hidden', !list.length);
+    $('fsJoList').innerHTML = list.map((j) => `<button type="button" class="${j.jobOrderId === cur ? 'active' : ''}" data-jo="${UI.esc(j.jobOrderId)}"><b>${UI.esc(j.jobOrderId)}</b>` +
+      `<small>${UI.esc(j.productCode)} · แผน ${fsN(j.plannedQty)}${j.dueDate ? ' · ส่ง ' + fsDMY(j.dueDate) : ''}</small></button>`).join('');
   }
   function fsProduced() { return (fs.produced || {})[$('fsDate').value + '|' + fsMc + '|' + fsShift] || 0; }
   function fsRenderHelp() {
@@ -904,6 +927,18 @@ const FiberTag = (() => {
       }
     });
     $('fsOpenCancel').onclick = () => { fsOpenMode = ''; fsRenderLot(); };
+    $('fsJoList').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-jo]'); if (!b) return;
+      const j = fsJo.find((x) => x.jobOrderId === b.dataset.jo); if (!j) return;
+      $('fsOrder').value = j.jobOrderId;
+      if (!$('fsRecvQty').value && j.plannedQty > 0) $('fsRecvQty').value = j.plannedQty;
+      fsRenderJo();
+    });
+    $('fsOrder').addEventListener('input', () => {
+      const j = fsJo.find((x) => x.jobOrderId === $('fsOrder').value.trim());
+      if (j && !$('fsRecvQty').value && j.plannedQty > 0) $('fsRecvQty').value = j.plannedQty;
+      fsRenderJo();
+    });
     $('fsOpenSave').onclick = () => UI.withButton($('fsOpenSave'), async () => {
       const orderNo = $('fsOrder').value.trim(), qty = Number($('fsRecvQty').value);
       if (!orderNo) return UI.showToast('กรุณากรอกเลข Order', 'warning');
