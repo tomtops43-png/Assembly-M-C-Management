@@ -184,3 +184,17 @@ function updateUser(token, employeeId, updates) {
   logAction(admin, 'updateUser', { employeeId: employeeId, fields: Object.keys(upd).filter(function (k) { return k !== 'PIN'; }) });
   return { success: true };
 }
+
+/**
+ * ต่ออายุ session ที่ยังใช้งานอยู่ (ใช้กับจอ TV ที่เปิดค้างทั้งวัน) — เหลือน้อยกว่าครึ่งของ SESSION_HOURS → ต่อเป็นเต็ม
+ * session ที่หมดอายุแล้วจะไม่ถูกต่อ (ต้อง login ใหม่)
+ */
+function touchSession(token) {
+  if (!token) return;
+  var props = PropertiesService.getScriptProperties();
+  var s = safeJson(props.getProperty('session_' + token), null);
+  var full = LINE_CONFIG.SESSION_HOURS * 3600000;
+  if (!s || s.expiry < Date.now() || s.expiry - Date.now() > full / 2) return;
+  s.expiry = Date.now() + full;
+  props.setProperty('session_' + token, JSON.stringify(s));
+}

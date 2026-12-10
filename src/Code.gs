@@ -36,6 +36,7 @@ var READ_ACTIONS = {
   getActionLogs: function (p) { return getActionLogs(p.token, p.limit); },
   getNgReasonEntries: function (p) { return getNgReasonEntries(p.token, p.dateRange, p.reason, p.productCode, p.shiftDN, p.jobOrderId); },
   getDashboardData: function (p) { return getDashboardData(p.token, p.dateRange, p.shiftAB, p.shiftDN, p.productCode, p.jobOrderId); },
+  getTvDashboard: function (p) { return getTvDashboard(p.token); },
   getSortedProductionData: function (p) { return getSortedProductionData(p.token, p.sortField, p.sortOrder, p.filters); },
   getManpowerReport: function (p) { return getManpowerReport(p.token, p.dateRange); },
   exportProductionCSV: function (p) { return exportProductionCSV(p.token, p.dateFrom, p.dateTo); },

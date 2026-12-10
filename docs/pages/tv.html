@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Production Live — TV</title>
+<meta name="theme-color" content="#060B1A">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Inter:wght@600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+<link rel="stylesheet" href="../css/style.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+  /* 1rem = 16px ที่ 1920×1080 — ขยาย/ย่อตามขนาดจอ (คง 16:9) */
+  html { font-size: calc(min(100vw, 177.78vh) / 120); }
+  html, body { height: 100%; overflow: hidden; }
+  body.tv {
+    --bg: #060B1A; --card: rgba(16, 27, 54, .78); --line: rgba(120, 160, 255, .16); --txt: #E8EEFF; --mut: #8EA0C8;
+    --cyan: #38D6FF; --green: #34E39A; --amber: #FFC53D; --red: #FF4D6A; --violet: #A78BFA;
+    margin: 0; color: var(--txt); background: var(--bg); font-family: 'IBM Plex Sans Thai', sans-serif; font-size: 1rem;
+    background-image: radial-gradient(60rem 30rem at 10% -10%, rgba(56, 120, 255, .22), transparent 60%),
+      radial-gradient(50rem 30rem at 100% 110%, rgba(52, 227, 154, .12), transparent 60%);
+    cursor: default;
+  }
+  body.tv.idle { cursor: none; }
+  .num { font-family: 'Inter', 'IBM Plex Sans Thai', sans-serif; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+  .tvw { height: 100vh; display: grid; grid-template-rows: auto auto 1fr auto auto; grid-template-columns: minmax(0, 1fr); gap: 1rem; padding: 1.4rem 1.8rem 0; box-sizing: border-box; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 1.1rem; box-shadow: 0 .6rem 2rem rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .04); padding: 1rem 1.4rem; margin: 0; position: relative; overflow: hidden; color: var(--txt); }
+
+  /* ---------- header ---------- */
+  .hd { display: flex; align-items: center; gap: 1.6rem; }
+  .logo { width: 4.2rem; height: 4.2rem; border-radius: 1rem; display: grid; place-items: center; font-size: 2.4rem; color: #fff;
+    background: linear-gradient(135deg, #1E90FF, #38D6FF); box-shadow: 0 0 2rem rgba(56, 214, 255, .45); }
+  .ttl h1 { margin: 0; font-size: 2.5rem; font-weight: 700; line-height: 1.1; }
+  .ttl h1 b { color: var(--cyan); }
+  .ttl div { color: var(--mut); font-size: 1.15rem; }
+  .pill { display: inline-flex; align-items: center; gap: .5rem; padding: .45rem 1.1rem; border-radius: 999px; font-weight: 700; font-size: 1.25rem; white-space: nowrap; }
+  .live { color: #FF6B81; border: 1px solid rgba(255, 77, 106, .55); background: rgba(255, 77, 106, .1); letter-spacing: .12em; }
+  .live i { width: .75rem; height: .75rem; border-radius: 50%; background: var(--red); box-shadow: 0 0 .8rem var(--red); animation: blink 1.4s infinite; }
+  .live.off { color: var(--amber); border-color: rgba(255, 197, 61, .5); background: rgba(255, 197, 61, .08); }
+  .live.off i { background: var(--amber); box-shadow: 0 0 .8rem var(--amber); }
+  @keyframes blink { 50% { opacity: .25; } }
+  .shiftp { color: var(--amber); border: 1px solid rgba(255, 197, 61, .45); background: rgba(255, 197, 61, .08); }
+  .shiftp.night { color: #9DB4FF; border-color: rgba(157, 180, 255, .45); background: rgba(157, 180, 255, .08); }
+  .sp { flex: 1; }
+  .ring { position: relative; width: 4.4rem; height: 4.4rem; }
+  .ring svg { transform: rotate(-90deg); width: 100%; height: 100%; }
+  .ring span { position: absolute; inset: 0; display: grid; place-items: center; font-weight: 700; font-size: 1.05rem; }
+  .rinfo { color: var(--mut); font-size: 1rem; line-height: 1.45; }
+  .rinfo b { color: var(--txt); }
+  .clock { text-align: right; }
+  .clock .t { font-size: 4.2rem; font-weight: 800; line-height: 1; }
+  .clock .t small { font-size: 2rem; color: var(--mut); font-weight: 700; }
+  .clock .d { color: var(--mut); font-size: 1.15rem; }
+
+  /* ---------- KPI ---------- */
+  .kpis { display: grid; grid-template-columns: 1.55fr 1fr 1fr; grid-template-rows: auto auto; gap: 1rem; }
+  .kpis > *, .mgrid > *, .hd > * { min-width: 0; }
+  .total { grid-row: span 2; display: flex; flex-direction: column; justify-content: space-between; }
+  .lbl { font-size: 1.35rem; color: var(--mut); font-weight: 600; }
+  .lbl small { font-size: 1rem; margin-left: .6rem; opacity: .8; }
+  .big { font-size: 8.6rem; font-weight: 900; line-height: .95; margin: .4rem 0 .6rem;
+    background: linear-gradient(180deg, #fff 20%, #8FE6FF 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 0 1.6rem rgba(56, 214, 255, .35)); }
+  .big small { font-size: 2.6rem; color: var(--violet); -webkit-text-fill-color: var(--violet); margin-left: .8rem; font-weight: 700; }
+  .gapb { position: absolute; top: 1.1rem; right: 1.4rem; padding: .5rem 1.2rem; border-radius: 999px; font-size: 1.35rem; font-weight: 700; }
+  .gapb.behind { color: var(--amber); border: 1px solid rgba(255, 197, 61, .55); background: rgba(255, 197, 61, .1); }
+  .gapb.ahead { color: var(--green); border: 1px solid rgba(52, 227, 154, .55); background: rgba(52, 227, 154, .1); }
+  .bar { position: relative; height: 1.6rem; border-radius: 999px; background: rgba(255, 255, 255, .07); overflow: visible; }
+  .bar .fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #1E6BFF, var(--cyan), var(--green)); box-shadow: 0 0 1.2rem rgba(56, 214, 255, .5); width: 0; transition: width 1.6s cubic-bezier(.2, .8, .2, 1); }
+  .bar .mark { position: absolute; top: -.45rem; bottom: -.45rem; width: .35rem; border-radius: .2rem; background: var(--amber); box-shadow: 0 0 .8rem var(--amber); transition: left 1.6s; }
+  .tfoot { display: flex; justify-content: space-between; margin-top: .9rem; font-size: 1.45rem; color: var(--mut); }
+  .tfoot b { color: var(--txt); }
+  .tfoot .tg b { color: var(--amber); }
+  .kc .v { font-size: 3.9rem; font-weight: 800; line-height: 1.05; margin-top: .2rem; }
+  .kc .v small { font-size: 1.8rem; color: var(--mut); margin-left: .2rem; }
+  .kc .s { color: var(--mut); font-size: 1.1rem; }
+  .kc .s b { color: var(--txt); }
+  .kc .ic { position: absolute; right: 1.4rem; top: 1.1rem; font-size: 2.6rem; opacity: .55; }
+  .c-cyan { color: var(--cyan); } .c-green { color: var(--green); } .c-amber { color: var(--amber); } .c-red { color: var(--red); } .c-violet { color: var(--violet); }
+
+  /* ---------- chart ---------- */
+  .chart { display: flex; flex-direction: column; min-height: 0; }
+  .ch { display: flex; align-items: baseline; gap: 1.2rem; }
+  .ch h2 { margin: 0; font-size: 1.7rem; font-weight: 700; }
+  .ch h2 i { color: var(--cyan); }
+  .ch .en { color: var(--mut); letter-spacing: .14em; font-size: 1rem; font-weight: 600; }
+  .ch .st { font-size: 1.3rem; color: var(--mut); }
+  .ch .st b { color: var(--green); font-size: 1.6rem; }
+  .ch .note { font-size: 1.05rem; color: var(--amber); }
+  .lg { display: flex; gap: 1.2rem; font-size: 1.05rem; color: var(--mut); }
+  .lg i { display: inline-block; width: 1rem; height: 1rem; border-radius: .25rem; vertical-align: -.12rem; margin-right: .35rem; }
+  .cbox { position: relative; flex: 1; min-height: 0; margin-top: .4rem; }
+
+  /* ---------- machines ---------- */
+  .mgrid { display: grid; gap: .9rem; }
+  .mc { padding: .8rem 1.1rem .9rem; border-top: .3rem solid var(--mcol, var(--cyan)); }
+  .mc.dim { opacity: .5; }
+  .mc.down { border-top-color: var(--red); box-shadow: 0 0 1.6rem rgba(255, 77, 106, .25); }
+  .mc .mh { display: flex; align-items: center; gap: .5rem; }
+  .mc .dot { width: .8rem; height: .8rem; border-radius: 50%; background: var(--mcol); box-shadow: 0 0 .6rem var(--mcol); flex: none; }
+  .mc .nm { font-size: 1.3rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; }
+  .chip { font-size: .85rem; font-weight: 800; padding: .15rem .55rem; border-radius: .4rem; letter-spacing: .05em; }
+  .chip.run { color: var(--green); background: rgba(52, 227, 154, .14); }
+  .chip.idle { color: var(--mut); background: rgba(142, 160, 200, .14); }
+  .chip.mt { color: var(--amber); background: rgba(255, 197, 61, .14); }
+  .chip.down { color: #fff; background: var(--red); animation: blink 1.2s infinite; }
+  .mc .pd { color: var(--mut); font-size: .95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mc .q { font-size: 2.6rem; font-weight: 800; line-height: 1.15; }
+  .mc .q small { font-size: 1.05rem; color: var(--mut); font-weight: 600; }
+  .mc .mb { height: .55rem; border-radius: 999px; background: rgba(255, 255, 255, .08); margin: .25rem 0 .45rem; }
+  .mc .mb div { height: 100%; border-radius: 999px; transition: width 1.4s; }
+  .mc .ft { font-size: .95rem; color: var(--mut); display: flex; gap: .8rem; white-space: nowrap; }
+  .mc .ft b { color: var(--txt); }
+  .mc.pulse { animation: pulse 2.2s ease-out 1; }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(52, 227, 154, .7); } 100% { box-shadow: 0 0 0 1.6rem rgba(52, 227, 154, 0); } }
+
+  /* ---------- ticker ---------- */
+  .tk { margin: 0 -1.8rem; display: flex; align-items: stretch; height: 3.4rem; background: rgba(10, 20, 44, .95); border-top: 1px solid var(--line); }
+  .tk .tl { flex: none; display: flex; align-items: center; gap: .6rem; padding: 0 1.6rem; background: linear-gradient(90deg, #1E6BFF, #2F8CFF); font-weight: 800; letter-spacing: .1em; font-size: 1.2rem; }
+  .tk .tw { flex: 1; overflow: hidden; position: relative; display: flex; align-items: center; }
+  .tk .tr { display: inline-flex; gap: 4rem; white-space: nowrap; padding-left: 100%; animation: scroll var(--dur, 60s) linear infinite; font-size: 1.45rem; font-weight: 600; }
+  .tk .tr span i { color: var(--green); margin-right: .4rem; }
+  .tk .tr span em { font-style: normal; color: var(--red); }
+  @keyframes scroll { to { transform: translateX(-100%); } }
+
+  /* ---------- toolbar / overlay ---------- */
+  .tools { position: fixed; top: .8rem; left: 50%; transform: translateX(-50%); display: flex; gap: .6rem; z-index: 20; transition: opacity .4s; }
+  body.idle .tools { opacity: 0; pointer-events: none; }
+  .tools button, .tools a { font: inherit; font-size: 1rem; color: var(--txt); background: rgba(30, 50, 100, .85); border: 1px solid var(--line); border-radius: .6rem; padding: .45rem .9rem; cursor: pointer; text-decoration: none; }
+  .ov { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(6, 11, 26, .92); z-index: 30; font-size: 1.8rem; text-align: center; color: var(--mut); }
+  .ov.hidden { display: none; }
+  .spin { width: 4rem; height: 4rem; border: .4rem solid rgba(56, 214, 255, .2); border-top-color: var(--cyan); border-radius: 50%; animation: rot 1s linear infinite; margin: 0 auto 1.2rem; }
+  @keyframes rot { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body class="tv">
+<div class="tools">
+  <a href="dashboard.html"><i class="bi bi-arrow-left"></i> กลับ Dashboard</a>
+  <button id="btnFs" type="button"><i class="bi bi-arrows-fullscreen"></i> เต็มจอ</button>
+  <button id="btnNow" type="button"><i class="bi bi-arrow-repeat"></i> รีเฟรชเดี๋ยวนี้</button>
+</div>
+<div class="ov" id="ov"><div><div class="spin"></div><div id="ovMsg">กำลังโหลดข้อมูลการผลิต...</div></div></div>
+
+<div class="tvw">
+  <header class="hd">
+    <div class="logo"><i class="bi bi-gear-wide-connected"></i></div>
+    <div class="ttl"><h1><b id="lineName">Assembly M/C</b> · Production Live</h1><div id="sub">วันทำงาน -</div></div>
+    <span class="pill live" id="live"><i></i><span>LIVE</span></span>
+    <span class="sp"></span>
+    <span class="pill shiftp" id="shift"></span>
+    <div class="ring"><svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="19" fill="none" stroke="rgba(56,214,255,.15)" stroke-width="4"/>
+      <circle id="ringC" cx="22" cy="22" r="19" fill="none" stroke="#38D6FF" stroke-width="4" stroke-linecap="round" stroke-dasharray="119.4" stroke-dashoffset="0"/></svg><span class="num" id="ringT">5:00</span></div>
+    <div class="rinfo">รีเฟรชอัตโนมัติทุก 5 นาที<br>อัปเดตล่าสุด <b class="num" id="upd">-</b></div>
+    <div class="clock"><div class="t num" id="clk">--:--</div><div class="d" id="dte"></div></div>
+  </header>
+
+  <section class="kpis">
+    <div class="card total">
+      <div class="lbl">ยอดผลิตวันนี้ <small>Total Output (FG)</small></div>
+      <span class="gapb hidden" id="gap"></span>
+      <div class="big num" id="kTotal">0<small>pcs</small></div>
+      <div>
+        <div class="bar"><div class="fill" id="pFill"></div><div class="mark" id="pMark"></div></div>
+        <div class="tfoot"><span id="planTxt"></span><span class="tg" id="tgtTxt"></span></div>
+      </div>
+    </div>
+    <div class="card kc"><div class="lbl">ชั่วโมงนี้</div><i class="bi bi-lightning-charge-fill ic c-cyan"></i><div class="v num c-cyan" id="kHour">-</div><div class="s" id="kHourS"></div></div>
+    <div class="card kc"><div class="lbl">OEE</div><i class="bi bi-speedometer2 ic c-green"></i><div class="v num c-green" id="kOee">-</div><div class="s">ประสิทธิภาพเทียบกำลังผลิต</div></div>
+    <div class="card kc"><div class="lbl">เครื่องที่เดิน</div><i class="bi bi-cpu ic c-violet"></i><div class="v num c-violet" id="kRun">-</div><div class="s" id="kRunS">ลงยอดใน 2 ชม.ล่าสุด</div></div>
+    <div class="card kc"><div class="lbl">% NG</div><i class="bi bi-exclamation-octagon-fill ic c-red"></i><div class="v num c-red" id="kNg">-</div><div class="s" id="kNgS"></div></div>
+  </section>
+
+  <section class="card chart">
+    <div class="ch">
+      <h2><i class="bi bi-bar-chart-fill"></i> ยอดลงรายชั่วโมง</h2><span class="en">HOURLY OUTPUT BY MACHINE</span>
+      <span class="sp"></span>
+      <span class="note" id="shiftNote"></span>
+      <span class="st" id="cStat"></span>
+      <span class="lg"><span><i style="background:#38D6FF"></i>ยอดสะสม</span><span><i style="background:#FFC53D"></i>เป้าสะสม</span></span>
+    </div>
+    <div class="cbox"><canvas id="cHour"></canvas></div>
+  </section>
+
+  <section class="mgrid" id="mgrid"></section>
+
+  <footer class="tk"><div class="tl"><i class="bi bi-broadcast"></i> UPDATE</div><div class="tw"><div class="tr" id="tick"></div></div></footer>
+</div>
+
+<script src="../js/config.js"></script>
+<script src="../js/i18n-dict.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/api.js"></script>
+<script src="../js/auth.js"></script>
+<script src="../js/ui.js"></script>
+<script>
+(function () {
+  if (!Auth.requirePermission('dashboard')) return;
+  const $ = (id) => document.getElementById(id);
+  const esc = UI.esc, fmt = (n) => UI.formatNumber(n);
+  const REFRESH_MS = 5 * 60 * 1000, RETRY_MS = 60 * 1000;
+  const COLORS = ['#3B82F6', '#34E39A', '#FFB020', '#A78BFA', '#FF6B9A', '#22D3EE', '#FF8A3D', '#B4E33D', '#F472B6', '#2DD4BF'];
+  const rem = () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  let data = null, chart = null, nextAt = 0, timer = null, loading = false, lastActual = {}, first = true;
+  const shown = {};
+
+  // ---------- นาฬิกา + นับถอยหลัง ----------
+  function tickClock() {
+    const now = new Date();
+    const t = now.toLocaleTimeString('en-GB', { timeZone: 'Asia/Bangkok', hour12: false });
+    $('clk').innerHTML = t.slice(0, 5) + '<small>:' + t.slice(6, 8) + '</small>';
+    $('dte').textContent = now.toLocaleDateString('th-TH', { timeZone: 'Asia/Bangkok', weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' });
+    const left = Math.max(0, nextAt - Date.now());
+    const s = Math.ceil(left / 1000);
+    $('ringT').textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+    $('ringC').setAttribute('stroke-dashoffset', String(119.4 * (1 - left / REFRESH_MS)));
+    const h = UI.getBkkHour(), day = UI.isDayHour(h);
+    $('shift').className = 'pill shiftp' + (day ? '' : ' night');
+    $('shift').innerHTML = day ? '<i class="bi bi-sun-fill"></i> กะเช้า 08:00-20:00' : '<i class="bi bi-moon-stars-fill"></i> กะดึก 20:00-08:00';
+    if (nextAt && Date.now() >= nextAt && !loading) load();
+  }
+
+  // ตัวเลขวิ่งขึ้น
+  function countTo(el, to, suffix, digits) {
+    const key = el.id, from = shown[key] === undefined ? 0 : shown[key];
+    shown[key] = to;
+    if (to === null || to === undefined || !isFinite(to)) { el.innerHTML = '-'; return; }
+    const t0 = performance.now(), dur = 1400;
+    const step = (t) => {
+      const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+      el.innerHTML = UI.formatNumber(from + (to - from) * e, digits || 0) + (suffix || '');
+      if (k < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+
+  async function load() {
+    loading = true;
+    nextAt = Date.now() + REFRESH_MS;
+    try {
+      const res = await API.get('getTvDashboard', {}, { long: true });
+      if (!res.success) throw new Error(res.message || 'โหลดข้อมูลไม่สำเร็จ');
+      data = res.data;
+      render();
+      $('live').className = 'pill live';
+      $('live').lastElementChild.textContent = 'LIVE';
+      $('upd').textContent = new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit' });
+      $('ov').classList.add('hidden');
+    } catch (err) {
+      nextAt = Date.now() + RETRY_MS; // เน็ตหลุด — คงข้อมูลเดิมไว้ ลองใหม่ใน 1 นาที
+      $('live').className = 'pill live off';
+      $('live').lastElementChild.textContent = 'OFFLINE';
+      if (!data) $('ovMsg').textContent = 'โหลดข้อมูลไม่ได้ (' + err.message + ') — จะลองใหม่อัตโนมัติ';
+    } finally { loading = false; }
+  }
+
+  function render() {
+    const d = data, k = d.kpi, P = d.periods, now = d.nowIndex;
+    $('lineName').textContent = d.lineName;
+    $('sub').textContent = 'วันทำงาน ' + d.workDate + ' · 08:00 - 07:59 · ทุกกะ / ทุกรุ่น';
+    document.title = d.lineName + ' — Production Live';
+
+    // ยอดรวม vs แผน
+    countTo($('kTotal'), k.actual, '<small>pcs</small>');
+    const elapsed = UI.workdayElapsed();
+    const tgtNow = Math.round(k.dayPlan * elapsed);
+    if (k.dayPlan > 0) {
+      $('pFill').style.width = Math.min(100, k.actual / k.dayPlan * 100) + '%';
+      $('pMark').style.left = Math.min(100, elapsed * 100) + '%';
+      $('planTxt').innerHTML = 'แผนทั้งวัน <b class="num">' + fmt(k.dayPlan) + '</b> · สำเร็จ <b class="num">' + UI.formatNumber(k.actual / k.dayPlan * 100, 1) + '%</b>';
+      $('tgtTxt').innerHTML = '<i class="bi bi-flag-fill"></i> เป้าสะสม ณ ตอนนี้ <b class="num">' + fmt(tgtNow) + '</b>';
+      const diff = k.actual - tgtNow;
+      $('gap').className = 'gapb ' + (diff >= 0 ? 'ahead' : 'behind');
+      $('gap').innerHTML = diff >= 0 ? '<i class="bi bi-rocket-takeoff-fill"></i> นำหน้าเป้า +' + fmt(diff) : '<i class="bi bi-exclamation-triangle-fill"></i> ตามหลังเป้า ' + fmt(diff);
+    } else {
+      $('gap').className = 'gapb hidden';
+      $('planTxt').textContent = 'ยังไม่ได้ตั้ง capacity เครื่อง — ไม่มีแผน';
+      $('tgtTxt').textContent = '';
+    }
+
+    // ชั่วโมงนี้
+    const hr = d.hourly[now] || { actual: 0 }, prev = d.hourly[now - 1];
+    const perHour = k.dayPlan > 0 ? Math.round(k.dayPlan / 24) : 0;
+    countTo($('kHour'), hr.actual);
+    $('kHourS').innerHTML = (perHour ? 'เป้า/ชม. <b class="num">' + fmt(perHour) + '</b> · ' : '') + 'ชม.ก่อน <b class="num">' + (prev ? fmt(prev.actual) : '-') + '</b>';
+    if (k.oee === null || k.oee === undefined) $('kOee').innerHTML = '-'; else countTo($('kOee'), k.oee, '<small>%</small>', 1);
+    const active = d.machines.filter((m) => m.recent).length;
+    $('kRun').innerHTML = active + '<small>/' + d.machines.length + '</small>';
+    countTo($('kNg'), k.defectRate, '<small>%</small>', 2);
+    $('kNgS').innerHTML = 'NG <b class="num">' + fmt(k.defect) + '</b> pcs' + (k.openTickets ? ' · แจ้งซ่อมค้าง <b class="num">' + k.openTickets + '</b>' : '');
+
+    renderChart();
+    renderMachines();
+    renderTicker();
+    first = false;
+  }
+
+  // ---------- กราฟรายชั่วโมง ----------
+  const colorOf = (id) => { const i = data.machines.findIndex((m) => m.machineId === id); return COLORS[(i < 0 ? data.machines.length : i) % COLORS.length]; };
+
+  const nowPlugin = {
+    id: 'nowCol',
+    beforeDatasetsDraw(c) {
+      const i = data ? data.nowIndex : -1; if (i < 0) return;
+      const x = c.scales.x, a = c.chartArea, w = x.getPixelForValue(1) - x.getPixelForValue(0);
+      const cx = x.getPixelForValue(i), ctx = c.ctx;
+      ctx.save();
+      const g = ctx.createLinearGradient(0, a.top, 0, a.bottom);
+      g.addColorStop(0, 'rgba(52,227,154,.22)'); g.addColorStop(1, 'rgba(52,227,154,.04)');
+      ctx.fillStyle = g; ctx.fillRect(cx - w / 2, a.top, w, a.bottom - a.top);
+      ctx.strokeStyle = 'rgba(52,227,154,.6)'; ctx.setLineDash([4, 4]); ctx.strokeRect(cx - w / 2, a.top, w, a.bottom - a.top);
+      ctx.setLineDash([]); ctx.fillStyle = '#34E39A'; ctx.font = '700 ' + Math.round(rem() * .95) + 'px "IBM Plex Sans Thai"'; ctx.textAlign = 'center';
+      ctx.fillText('▼ ตอนนี้', cx, a.top + rem() * .9);
+      ctx.restore();
+    },
+    afterDatasetsDraw(c) {
+      const ctx = c.ctx, x = c.scales.x, y = c.scales.y;
+      ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+      data.hourly.forEach((h, i) => {
+        if (i > data.nowIndex || h.actual <= 0) return;
+        ctx.font = '800 ' + Math.round(rem() * 1.15) + 'px Inter, sans-serif';
+        ctx.fillStyle = i === data.nowIndex ? '#34E39A' : '#E8EEFF';
+        ctx.fillText(fmt(h.actual), x.getPixelForValue(i), y.getPixelForValue(Math.max(h.actual, 0)) - 4);
+      });
+      ctx.restore();
+    }
+  };
+
+  function renderChart() {
+    if (typeof Chart === 'undefined') { $('cStat').textContent = 'โหลดไลบรารีกราฟไม่ได้'; return; }
+    const d = data, P = d.periods, now = d.nowIndex, r = rem();
+    const ids = d.machines.map((m) => m.machineId);
+    d.hourly.forEach((h) => Object.keys(h.byMachine).forEach((id) => { if (ids.indexOf(id) < 0) ids.push(id); }));
+    const used = ids.filter((id) => d.hourly.some((h) => h.byMachine[id]));
+    const name = (id) => (d.machines.find((m) => m.machineId === id) || {}).machineName || id;
+    const bars = used.map((id) => ({
+      type: 'bar', label: name(id), yAxisID: 'y', stack: 's', order: 3, data: d.hourly.map((h) => h.byMachine[id] || 0),
+      backgroundColor: colorOf(id) + 'E6', borderColor: 'rgba(6,11,26,.9)', borderWidth: { top: 2 }, borderRadius: 3, borderSkipped: false,
+      categoryPercentage: .72, barPercentage: .95
+    }));
+    let cum = 0;
+    const cumData = d.hourly.map((h, i) => { cum += h.actual; return i <= now ? cum : null; });
+    const perHour = d.kpi.dayPlan / 24;
+    const tgtData = P.map((p, i) => d.kpi.dayPlan > 0 ? Math.round(perHour * (i + 1)) : null);
+    const lines = [
+      { type: 'line', label: 'ยอดสะสม', yAxisID: 'y2', order: 1, data: cumData, borderColor: '#38D6FF', borderWidth: r * .3, tension: .35,
+        pointRadius: cumData.map((v, i) => (i === now ? r * .55 : 0)), pointBackgroundColor: '#fff', pointBorderColor: '#38D6FF', pointBorderWidth: r * .22, fill: false },
+      { type: 'line', label: 'เป้าสะสม', yAxisID: 'y2', order: 2, data: tgtData, borderColor: '#FFC53D', borderWidth: r * .28, borderDash: [r * .8, r * .5], pointRadius: 0, fill: false }
+    ];
+    const peak = d.hourly.reduce((b, h, i) => (h.actual > b.v ? { v: h.actual, i } : b), { v: 0, i: -1 });
+    const worked = d.hourly.slice(0, now + 1).filter((h) => h.actual > 0);
+    const avg = worked.length ? worked.reduce((s, h) => s + h.actual, 0) / worked.length : 0;
+    $('cStat').innerHTML = peak.i >= 0 ? 'ชม.สูงสุด <b class="num">' + fmt(peak.v) + '</b> (' + P[peak.i].slice(0, 5) + ') · เฉลี่ย/ชม. <b class="num">' + fmt(avg) + '</b>' : 'ยังไม่มีการลงยอดรายชั่วโมง';
+    $('shiftNote').textContent = d.shiftEntries.actual ? '+ ลงยอดทั้งกะ ' + fmt(d.shiftEntries.actual) + ' pcs (ไม่แยกชั่วโมง)' : '';
+
+    const tickFont = { size: Math.round(r * 1.05), family: 'Inter, "IBM Plex Sans Thai", sans-serif', weight: '600' };
+    const opts = {
+      responsive: true, maintainAspectRatio: false,
+      animation: first ? { duration: 1400, easing: 'easeOutQuart' } : { duration: 900 },
+      layout: { padding: { top: r * 1.6 } },
+      plugins: { legend: { display: false }, tooltip: { enabled: false } },
+      scales: {
+        x: { stacked: true, grid: { display: false }, ticks: { color: '#B9C6E6', font: tickFont, callback: (v, i) => P[i].slice(0, 5) } },
+        y: { stacked: true, beginAtZero: true, grid: { color: 'rgba(120,160,255,.10)' }, ticks: { color: '#8EA0C8', font: tickFont, callback: (v) => fmt(v) },
+          title: { display: true, text: 'pcs / ชม.', color: '#8EA0C8', font: tickFont } },
+        y2: { position: 'right', beginAtZero: true, grid: { display: false },
+          suggestedMax: Math.max(d.kpi.dayPlan || 0, cum) * 1.05,
+          ticks: { color: '#8EA0C8', font: tickFont, callback: (v) => (v >= 1000 ? Math.round(v / 1000) + 'k' : v) },
+          title: { display: true, text: 'สะสม', color: '#8EA0C8', font: tickFont } }
+      }
+    };
+    const cfg = { data: { labels: P, datasets: bars.concat(lines) }, options: opts, plugins: [nowPlugin] };
+    if (chart && chart.data.datasets.length === cfg.data.datasets.length) {
+      chart.data = cfg.data; chart.options = opts; chart.update();
+    } else {
+      if (chart) chart.destroy();
+      chart = new Chart($('cHour'), Object.assign({ type: 'bar' }, cfg));
+    }
+  }
+
+  // ---------- การ์ดเครื่อง ----------
+  function renderMachines() {
+    const ms = data.machines;
+    $('mgrid').style.gridTemplateColumns = 'repeat(' + Math.min(Math.max(ms.length, 1), 8) + ', 1fr)';
+    $('mgrid').innerHTML = ms.map((m) => {
+      const chip = m.status === 'down' ? '<span class="chip down">STOP</span>'
+        : m.status === 'maintenance' ? '<span class="chip mt"><i class="bi bi-wrench"></i> ซ่อม</span>'
+        : m.recent ? '<span class="chip run">RUN</span>' : '<span class="chip idle">IDLE</span>';
+      const oee = m.oee === null || m.oee === undefined ? null : m.oee;
+      const bc = oee === null ? '#56627F' : oee >= 80 ? 'linear-gradient(90deg,#1FB57A,#34E39A)' : oee >= 60 ? 'linear-gradient(90deg,#E59A00,#FFC53D)' : 'linear-gradient(90deg,#D62F4B,#FF4D6A)';
+      const grew = !first && lastActual[m.machineId] !== undefined && m.actual > lastActual[m.machineId];
+      lastActual[m.machineId] = m.actual;
+      const cls = ['card', 'mc', m.status === 'down' ? 'down' : '', m.status !== 'down' && !m.recent && !m.actual ? 'dim' : '', grew ? 'pulse' : ''].join(' ');
+      return '<div class="' + cls + '" style="--mcol:' + colorOf(m.machineId) + '">' +
+        '<div class="mh"><span class="dot"></span><span class="nm">' + esc(m.machineName) + '</span>' + chip + '</div>' +
+        '<div class="pd">' + esc(m.productName || '-') + '</div>' +
+        '<div class="q num">' + fmt(m.actual) + ' <small>pcs</small></div>' +
+        '<div class="mb"><div style="width:' + Math.min(100, oee || 0) + '%;background:' + bc + '"></div></div>' +
+        '<div class="ft"><span>OEE <b class="num">' + (oee === null ? '-' : UI.formatNumber(oee, 1) + '%') + '</b></span><span>ชม.นี้ <b class="num">' + fmt(m.thisHour) + '</b></span>' +
+        (m.defect ? '<span>NG <b class="num c-red">' + fmt(m.defect) + '</b></span>' : '') + '</div></div>';
+    }).join('');
+  }
+
+  // ---------- ticker ----------
+  function renderTicker() {
+    const items = data.ticker.map((t) => '<span><i class="bi bi-check-circle-fill"></i>' + esc(t.machineName) + ' ลงยอด <b class="num">' + fmt(t.actual) + '</b> pcs · ' + esc(t.productName) +
+      (t.defect ? ' · <em>NG ' + fmt(t.defect) + '</em>' : '') + ' · ' + esc(String(t.timestamp).slice(11, 16)) + ' น.</span>');
+    if (!items.length) items.push('<span>ยังไม่มีการลงยอดในวันทำงานนี้</span>');
+    const tr = $('tick');
+    const html = items.join('');
+    if (tr.dataset.html !== html) {
+      tr.dataset.html = html; tr.innerHTML = html;
+      tr.style.setProperty('--dur', Math.max(30, items.length * 9) + 's');
+    }
+  }
+
+  // ---------- เต็มจอ / กันจอดับ / ซ่อนเมาส์ ----------
+  function toggleFs() {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
+  }
+  $('btnFs').onclick = toggleFs;
+  document.addEventListener('dblclick', toggleFs);
+  document.addEventListener('keydown', (e) => { if (e.key === 'f' || e.key === 'F') toggleFs(); if (e.key === 'r' || e.key === 'R') load(); });
+  $('btnNow').onclick = () => { if (!loading) load(); };
+  let lock = null;
+  async function keepAwake() { try { if ('wakeLock' in navigator && !lock) { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); } } catch (e) {} }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { keepAwake(); if (Date.now() >= nextAt - 1000) load(); } });
+  keepAwake();
+  let idleT = null;
+  const wake = () => { document.body.classList.remove('idle'); clearTimeout(idleT); idleT = setTimeout(() => document.body.classList.add('idle'), 4000); };
+  ['mousemove', 'pointerdown', 'keydown'].forEach((ev) => document.addEventListener(ev, wake));
+  wake();
+  let rz = null;
+  window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (data) { if (chart) { chart.destroy(); chart = null; } renderChart(); } }, 300); });
+  setTimeout(() => location.reload(), 6 * 3600 * 1000); // โหลดหน้าใหม่ทุก 6 ชม. (รับโค้ดเวอร์ชันใหม่ / คืนหน่วยความจำ)
+
+  if (typeof Chart !== 'undefined') Chart.defaults.font.family = "'IBM Plex Sans Thai', sans-serif";
+  timer = setInterval(tickClock, 1000);
+  tickClock();
+  load();
+})();
+</script>
+</body>
+</html>
