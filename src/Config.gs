@@ -271,7 +271,7 @@ var LINE_CONFIG = {
     UNIT: 'ชิ้น',
     MACHINES: [
       { id: 'AS-MED', label: 'Arc Stack Medium', no: '#1' },
-      { id: 'AS-HIGH', label: 'Arc Stack High', no: '#1' } // TODO(ข้อมูลไลน์) หมายเลขในใบของ High
+      { id: 'AS-HIGH', label: 'Arc Stack High', no: '#2' }
     ]
   },
 
