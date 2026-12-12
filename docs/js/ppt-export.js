@@ -45,8 +45,14 @@
     'Total sorting workload (daily)': ['งานคัดแยกรายวัน', '每日分拣工作量'], 'Good + NG + work still waiting to be sorted': ['งานดี + NG + งานที่ยังรอคัด', '良品 + 不良 + 待分拣'],
     'Good': ['งานดี', '良品'], 'Waiting': ['รอคัด', '待分拣'], 'Sorting by machine': ['คัดแยกตามเครื่อง', '按设备分拣'], 'Workload': ['ปริมาณงาน', '工作量'],
     'Thank you': ['ขอบคุณ', '谢谢'], 'All figures come from the {line} system — the same data as the Dashboard': ['ตัวเลขทั้งหมดมาจากระบบ {line} — ข้อมูลชุดเดียวกับ Dashboard', '所有数据来自 {line} 系统，与 Dashboard 数据一致'],
-    'No data': ['ไม่มีข้อมูล', '无数据']
+    'No data': ['ไม่มีข้อมูล', '无数据'],
+    'Daily': ['รายวัน', '每日'], 'Weekly': ['รายสัปดาห์', '每周'], 'Monthly': ['รายเดือน', '每月'], 'Quarterly': ['รายไตรมาส', '每季度'], 'Yearly': ['รายปี', '年度'],
+    'Output vs plan (weekly)': ['ยอดผลิตเทียบแผน (รายสัปดาห์)', '产量对比计划 (每周)'], 'Output vs plan (monthly)': ['ยอดผลิตเทียบแผน (รายเดือน)', '产量对比计划 (每月)'],
+    'Week of {d}': ['สัปดาห์ {d}', '{d} 周'],
+    'Total sorting workload (weekly)': ['งานคัดแยกรายสัปดาห์', '每周分拣工作量'], 'Total sorting workload (monthly)': ['งานคัดแยกรายเดือน', '每月分拣工作量']
   };
+  // ประเภทรอบรายงาน (เลือกตอน Export) → ชื่อบนปก + การรวมกราฟยอดผลิตเทียบแผน
+  const PERIOD_NAME = { day: 'Daily', week: 'Weekly', month: 'Monthly', quarter: 'Quarterly', year: 'Yearly' };
   let LANG = 'en';
   const L = (k, v) => {
     const row = LBL[k];
@@ -77,6 +83,23 @@
     throw new Error('โหลดตัวสร้าง PowerPoint ไม่ได้ — ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่');
   }
 
+  /** วันจันทร์ของสัปดาห์ (YYYY-MM-DD) */
+  function weekStart(ds) {
+    const t = new Date(ds + 'T00:00:00Z'), dow = (t.getUTCDay() + 6) % 7;
+    t.setUTCDate(t.getUTCDate() - dow);
+    return t.toISOString().slice(0, 10);
+  }
+  /** รวม trend รายวันเป็นช่วง: by = 'day' | 'week' | 'month' → [{key, actual, plan, defect}] */
+  function groupTrend(trend, by) {
+    const o = {};
+    trend.forEach((t) => {
+      const key = by === 'month' ? t.date.slice(0, 7) : by === 'week' ? weekStart(t.date) : t.date;
+      const b = o[key] = o[key] || { key, actual: 0, plan: 0, defect: 0 };
+      b.actual += t.actual || 0; b.plan += t.plan || 0; b.defect += t.defect || 0;
+    });
+    return Object.keys(o).sort().map((k) => o[k]);
+  }
+
   /** สรุปงานคัดแยกจากรายการ getSortingJobs (ช่วงเดียวกับรายงาน) */
   function summarizeSorting(jobs, partLabel) {
     if (!jobs) return null;
@@ -100,7 +123,8 @@
    * ctx = {
    *   data: ผลลัพธ์ getDashboardData, lineName, filterText, generatedAt (Date),
    *   trendImage: {data: dataURL, w, h} | null  (ภาพกราฟแนวโน้มบน Dashboard),
-   *   sortingJobs: [...] | null, machineName(id), issueLabel(key), partLabel(code)
+   *   sortingJobs: [...] | null, machineName(id), issueLabel(key), partLabel(code),
+   *   periodType: 'day' | 'week' | 'month' | 'quarter' | 'year' | undefined (= ตามช่วงบน Dashboard)
    * }
    */
   function build(PptxGenJS, ctx) {
@@ -113,13 +137,14 @@
     const issueLabel = (x) => tx((ctx.issueLabel || ((y) => y || '-'))(x));
     const partLabel = (x) => tx((ctx.partLabel || ((y) => y))(x));
     const period = d.range && d.range.from ? `${d.range.from} – ${d.range.to || d.range.from}` : L('All data');
-    const periodLine = `${L('Data period')}: ${period}${ctx.filterText ? ' · ' + ctx.filterText : ''}`;
+    const pType = PERIOD_NAME[ctx.periodType] ? ctx.periodType : '';
+    const periodLine = `${L('Data period')}: ${pType ? L(PERIOD_NAME[pType]) + ' · ' : ''}${period}${ctx.filterText ? ' · ' + ctx.filterText : ''}`;
     const gen = ctx.generatedAt || new Date();
     const genTxt = gen.toLocaleString(LANG === 'zh' ? 'zh-CN' : 'en-GB', { timeZone: 'Asia/Bangkok' });
 
     const pptx = new PptxGenJS();
     pptx.layout = 'LAYOUT_WIDE';
-    pptx.title = `${lineName} ${L('Production Summary')}`;
+    pptx.title = `${lineName} ${L('Production Summary')}${ctx.periodType && PERIOD_NAME[ctx.periodType] ? ' (' + L(PERIOD_NAME[ctx.periodType]) + ')' : ''}`;
     pptx.company = lineName;
     pptx.theme = { headFontFace: FONT, bodyFontFace: FONT };
     let page = 0;
@@ -178,7 +203,7 @@
     }, o.extra || {});
 
     // ---------- 1) ปก ----------
-    dark(`${lineName} ${L('Production Summary')}`, [periodLine, `${L('Generated')} ${genTxt}`]);
+    dark(`${lineName} ${L('Production Summary')}${pType ? ' (' + L(PERIOD_NAME[pType]) + ')' : ''}`, [periodLine, `${L('Generated')} ${genTxt}`]);
 
     // ---------- 2) Overview ----------
     const sort = summarizeSorting(ctx.sortingJobs, partLabel);
@@ -201,16 +226,18 @@
       cards(s, list, { cols: 4, w: 2.95, h: 1.3 });
     }
 
-    // ---------- 3) Output vs plan (daily) ----------
+    // ---------- 3) Output vs plan (รายวัน / รายสัปดาห์ (ไตรมาส) / รายเดือน (รายปี)) ----------
     const trend = (d.trend || []).filter((t) => t.date);
-    if (trend.length) {
-      const s = content(L('Output vs plan (daily)'));
-      const labels = trend.map((t) => dayLbl(t.date));
+    const bucket = pType === 'year' ? 'month' : pType === 'quarter' ? 'week' : 'day';
+    const buckets = groupTrend(trend, bucket);
+    if (buckets.length && pType !== 'day') {
+      const s = content(L(bucket === 'month' ? 'Output vs plan (monthly)' : bucket === 'week' ? 'Output vs plan (weekly)' : 'Output vs plan (daily)'));
+      const labels = buckets.map((b) => (bucket === 'month' ? monLbl(b.key) : bucket === 'week' ? L('Week of {d}', { d: dayLbl(b.key) }) : dayLbl(b.key)));
       s.addChart([
-        { type: pptx.ChartType.bar, data: [{ name: L('Actual (FG)'), labels, values: trend.map((t) => t.actual || 0) }], options: { chartColors: [C.green], barGapWidthPct: 40 } },
-        { type: pptx.ChartType.line, data: [{ name: L('Plan'), labels, values: trend.map((t) => t.plan || 0) }], options: { chartColors: [C.orange], lineSize: 2, lineDataSymbol: 'none' } }
+        { type: pptx.ChartType.bar, data: [{ name: L('Actual (FG)'), labels, values: buckets.map((t) => t.actual) }], options: { chartColors: [C.green], barGapWidthPct: 40 } },
+        { type: pptx.ChartType.line, data: [{ name: L('Plan'), labels, values: buckets.map((t) => t.plan) }], options: { chartColors: [C.orange], lineSize: 2, lineDataSymbol: 'none' } }
       ], Object.assign({}, axis, { x: MX, y: 1.15, w: W - 2 * MX, h: 5.85, showLegend: true, legendPos: 't', valAxisMinVal: 0,
-        showValue: trend.length <= 16, dataLabelFormatCode: '#,##0', dataLabelFontSize: 8, dataLabelColor: C.ink }));
+        showValue: buckets.length <= 16, dataLabelFormatCode: '#,##0', dataLabelFontSize: 8, dataLabelColor: C.ink }));
     }
 
     // ---------- 4) ภาพกราฟแนวโน้มจาก Dashboard ----------
@@ -221,8 +248,8 @@
       s.addImage({ data: ctx.trendImage.data, x: (W - w) / 2, y: 1.15 + (bh - h) / 2, w, h });
     }
 
-    // ---------- 5) Monthly FG / NG ----------
-    if (trend.length) {
+    // ---------- 5) Monthly FG / NG (ข้ามเมื่อรอบรายงานอยู่ในเดือนเดียว: รายวัน / สัปดาห์ / เดือน) ----------
+    if (trend.length && !['day', 'week', 'month'].includes(pType)) {
       const byM = {};
       trend.forEach((t) => { const m = t.date.slice(0, 7), o = byM[m] = byM[m] || { a: 0, n: 0, p: 0 }; o.a += t.actual || 0; o.n += t.defect || 0; o.p += t.plan || 0; });
       const months = Object.keys(byM).sort().slice(-12);
@@ -356,14 +383,21 @@
         { v: num(sort.open), l: L('Pending / in progress'), color: C.orange }
       ], { cols: 4, w: 2.95, h: 1.3 });
 
-      const days = Object.keys(sort.byDay).filter(Boolean).sort();
+      const byB = {};
+      Object.keys(sort.byDay).filter(Boolean).forEach((x) => {
+        const key = bucket === 'month' ? x.slice(0, 7) : bucket === 'week' ? weekStart(x) : x;
+        const b = byB[key] = byB[key] || { good: 0, ng: 0, wait: 0 };
+        b.good += sort.byDay[x].good; b.ng += sort.byDay[x].ng; b.wait += sort.byDay[x].wait;
+      });
+      const days = Object.keys(byB).sort();
       if (days.length) {
-        const s2 = content(L('Total sorting workload (daily)'), `${periodLine} · ${L('Good + NG + work still waiting to be sorted')}`);
-        const labels = days.map(dayLbl);
+        const s2 = content(L(bucket === 'month' ? 'Total sorting workload (monthly)' : bucket === 'week' ? 'Total sorting workload (weekly)' : 'Total sorting workload (daily)'),
+          `${periodLine} · ${L('Good + NG + work still waiting to be sorted')}`);
+        const labels = days.map((x) => (bucket === 'month' ? monLbl(x) : bucket === 'week' ? L('Week of {d}', { d: dayLbl(x) }) : dayLbl(x)));
         s2.addChart(pptx.ChartType.bar, [
-          { name: L('Good'), labels, values: days.map((x) => sort.byDay[x].good) },
-          { name: L('NG'), labels, values: days.map((x) => sort.byDay[x].ng) },
-          { name: L('Waiting'), labels, values: days.map((x) => sort.byDay[x].wait) }
+          { name: L('Good'), labels, values: days.map((x) => byB[x].good) },
+          { name: L('NG'), labels, values: days.map((x) => byB[x].ng) },
+          { name: L('Waiting'), labels, values: days.map((x) => byB[x].wait) }
         ], Object.assign({}, axis, { x: MX, y: 1.15, w: W - 2 * MX, h: 5.85, barGrouping: 'stacked', chartColors: [C.green, C.red, C.gray],
           showLegend: true, legendPos: 't', valAxisMinVal: 0, barGapWidthPct: 40 }));
       }
@@ -381,13 +415,29 @@
     return pptx;
   }
 
+  /**
+   * ช่วงวันที่ของรอบรายงานที่มีวันอ้างอิง ref (YYYY-MM-DD): type = day | week | month | quarter | year
+   * สัปดาห์เริ่มวันจันทร์ · ตัดปลายไม่เกิน maxDate (วันทำงานปัจจุบัน) ถ้าส่งมา
+   */
+  function periodRange(type, ref, maxDate) {
+    const y = +ref.slice(0, 4), m = +ref.slice(5, 7);
+    const iso = (yy, mm, dd) => new Date(Date.UTC(yy, mm - 1, dd)).toISOString().slice(0, 10);
+    let from = ref, to = ref;
+    if (type === 'week') { from = weekStart(ref); const t = new Date(from + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + 6); to = t.toISOString().slice(0, 10); }
+    else if (type === 'month') { from = iso(y, m, 1); to = iso(y, m + 1, 0); }
+    else if (type === 'quarter') { const q = Math.floor((m - 1) / 3) * 3 + 1; from = iso(y, q, 1); to = iso(y, q + 3, 0); }
+    else if (type === 'year') { from = iso(y, 1, 1); to = iso(y, 12, 31); }
+    if (maxDate && to > maxDate) to = maxDate < from ? from : maxDate;
+    return { from, to };
+  }
+
   async function download(ctx) {
     const Lib = await loadLib();
     const pptx = build(Lib, ctx);
     await pptx.writeFile({ fileName: ctx.fileName || 'production-summary.pptx' });
   }
 
-  const api = { build, download, summarizeSorting };
+  const api = { build, download, summarizeSorting, groupTrend, periodRange };
   root.PptExport = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

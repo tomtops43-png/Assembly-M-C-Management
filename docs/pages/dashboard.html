@@ -1024,11 +1024,58 @@
   });
 
   // ---------- PowerPoint (.pptx — สไลด์สรุปการผลิต อิงรูปแบบ Production Summary) ----------
-  $('repPpt').onclick = () => UI.withButton($('repPpt'), async () => {
+  // เลือกรอบรายงานก่อน Export: ตามช่วงบน Dashboard / รายวัน / สัปดาห์ / เดือน / ไตรมาส / ปี (+ วันอ้างอิง)
+  const PPT_PERIODS = [['', 'ตามช่วงที่เลือก'], ['day', 'รายวัน'], ['week', 'รายสัปดาห์'], ['month', 'รายเดือน'], ['quarter', 'รายไตรมาส'], ['year', 'รายปี']];
+  let pptPeriod = localStorage.getItem(APP_CONFIG.STORAGE_PREFIX + 'pptPeriod') || '';
+  if (!PPT_PERIODS.some((p) => p[0] === pptPeriod)) pptPeriod = '';
+  async function askPptPeriod() {
+    const today = UI.getToday();
+    let type = pptPeriod, ref = (data.range && data.range.to) || today;
+    if (ref > today) ref = today;
+    const dashTxt = data.range.from ? `${data.range.from}${data.range.to && data.range.to !== data.range.from ? ' – ' + data.range.to : ''}` : 'ข้อมูลทั้งหมด';
+    const html = `<div class="date-selector" id="pptTypes" style="justify-content:center;margin:8px 0">${PPT_PERIODS.map((p) =>
+      `<button type="button" class="date-btn${p[0] === type ? ' active' : ''}" data-ppt="${p[0]}">${p[1]}</button>`).join('')}</div>
+      <div id="pptRefBox" style="margin:6px 0"><label class="small text-gray">วันอ้างอิง</label> <input type="date" class="date-input" id="pptRef" value="${ref}" max="${today}"></div>
+      <div class="small text-gray" id="pptRangeTxt"></div>`;
+    const done = UI.confirm({ title: 'Export PowerPoint', message: 'เลือกรอบของรายงาน', html, icon: 'bi-file-earmark-slides', okText: 'ดาวน์โหลด' });
+    const box = document.getElementById('pptTypes'), refEl = document.getElementById('pptRef');
+    const show = () => {
+      document.getElementById('pptRefBox').classList.toggle('hidden', !type);
+      const r = type ? PptExport.periodRange(type, ref, today) : null;
+      document.getElementById('pptRangeTxt').textContent = 'ช่วงข้อมูล: ' + (r ? (r.from === r.to ? r.from : `${r.from} – ${r.to}`) : dashTxt);
+    };
+    box.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-ppt]'); if (!b) return;
+      type = b.dataset.ppt;
+      box.querySelectorAll('[data-ppt]').forEach((x) => x.classList.toggle('active', x === b));
+      show();
+    });
+    refEl.addEventListener('change', () => { if (refEl.value) { ref = refEl.value > today ? today : refEl.value; show(); } });
+    show();
+    if (!await done) return null;
+    pptPeriod = type;
+    localStorage.setItem(APP_CONFIG.STORAGE_PREFIX + 'pptPeriod', type);
+    return type ? Object.assign({ type }, PptExport.periodRange(type, ref, today)) : { type: '' };
+  }
+
+  $('repPpt').onclick = async () => {
     if (!data) return UI.showToast('ยังไม่มีข้อมูล — กดค้นหาก่อน', 'warning');
+    const per = await askPptPeriod();
+    if (per) exportPpt(per);
+  };
+  const exportPpt = (per) => UI.withButton($('repPpt'), async () => {
     if (!reportAt) generateReport('auto');
     try {
-      const f = data.range.from ? { dateFrom: data.range.from, dateTo: data.range.to || data.range.from } : {};
+      // รอบที่เลือกต่างจากช่วงบน Dashboard → ดึงข้อมูลช่วงนั้นใหม่ (ใช้ตัวกรองกะ/รุ่น/JO เดิม)
+      let pd = data;
+      const sameRange = !per.type || (per.from === data.range.from && per.to === data.range.to);
+      if (!sameRange) {
+        const r = await API.get('getDashboardData', { dateRange: JSON.stringify({ from: per.from, to: per.to }), shiftDN: $('fShiftDN').value,
+          productCode: $('fProduct').value, jobOrderId: $('fJo').value }, { long: true });
+        if (!r.success) return UI.showToast(r.message, 'error');
+        pd = r.data;
+      }
+      const f = pd.range.from ? { dateFrom: pd.range.from, dateTo: pd.range.to || pd.range.from } : {};
       if ($('fJo').value && $('fJo').value !== '__unassigned__') f.jobOrderId = $('fJo').value;
       const sj = await API.get('getSortingJobs', { filters: f }, { long: true }).catch(() => null);
       const tc = charts.cTrend;
@@ -1036,12 +1083,14 @@
       const T = (x) => (window.I18N ? I18N.tr(x) : x);
       const filt = [$('fShiftDN').value ? T(UI.shiftLabel($('fShiftDN').value)) : '', $('fProduct').value ? T('รุ่น') + ': ' + $('fProduct').value : '',
         $('fJo').value ? 'JO: ' + $('fJo').selectedOptions[0].text : ''].filter(Boolean).join(' · ');
-      const name = `${APP_CONFIG.LINE_NAME.replace(/[^A-Za-z0-9]+/g, '')}_summary_${data.range.from || 'all'}${data.range.to && data.range.to !== data.range.from ? '_' + data.range.to : ''}_${($('fShiftDN').value || 'all').toLowerCase()}.pptx`;
+      const name = `${APP_CONFIG.LINE_NAME.replace(/[^A-Za-z0-9]+/g, '')}_summary${per.type ? '_' + per.type : ''}_${pd.range.from || 'all'}${pd.range.to && pd.range.to !== pd.range.from ? '_' + pd.range.to : ''}_${($('fShiftDN').value || 'all').toLowerCase()}.pptx`;
       await PptExport.download({
-        data, lineName: APP_CONFIG.LINE_NAME, filterText: filt, lang: window.I18N ? I18N.lang : 'en', tr: T, generatedAt: reportAt || new Date(), fileName: name,
-        trendImage: tc ? { data: tc.toBase64Image('image/png', 1), w: tc.width, h: tc.height } : null,
+        data: pd, periodType: per.type || undefined, lineName: APP_CONFIG.LINE_NAME, filterText: filt, lang: window.I18N ? I18N.lang : 'en', tr: T,
+        generatedAt: sameRange ? reportAt || new Date() : new Date(), fileName: name,
+        // ภาพกราฟแนวโน้มบน Dashboard ใส่เฉพาะเมื่อเป็นช่วงเดียวกับที่ Export
+        trendImage: tc && sameRange ? { data: tc.toBase64Image('image/png', 1), w: tc.width, h: tc.height } : null,
         sortingJobs: sj && sj.success ? sj.data : null,
-        machineName: mNameOf, issueLabel: issueLbl, partLabel: (g) => groups[g] || g
+        machineName: (id) => { const m = (pd.byMachine || []).find((x) => x.machineId === id); return m ? m.machineName : mNameOf(id); }, issueLabel: issueLbl, partLabel: (g) => groups[g] || g
       });
       UI.showToast('ดาวน์โหลด PowerPoint แล้ว', 'success');
     } catch (e) { UI.showToast(e.message, 'error'); }
